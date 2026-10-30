@@ -82,6 +82,7 @@ jobs:
         shell: pwsh
         run: |
           $tests = @(
+            'tools/ui-version-test.cjs',
             'tools/ui-macro-sync-test.cjs',
             'tools/ui-macro-clear-test.cjs',
             'tools/ui-keymap-sync-test.cjs',
@@ -105,9 +106,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path release | Out-Null
-          Copy-Item src-tauri/target/release/gk-studio.exe release/Keystudio-windows-x64.exe
+          Copy-Item src-tauri/target/release/gk-studio.exe release/Keyboard-Hub-windows-x64.exe
           Copy-Item -LiteralPath 'GK600FS_USB通信协议.html' -Destination 'release/GK600FS-USB-Protocol.html'
-          $files = @('Keystudio-windows-x64.exe', 'GK600FS-USB-Protocol.html')
+          $files = @('Keyboard-Hub-windows-x64.exe', 'GK600FS-USB-Protocol.html')
           $lines = foreach ($file in $files) {
             $hash = (Get-FileHash -LiteralPath (Join-Path 'release' $file) -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $file"
@@ -116,9 +117,9 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: keystudio-windows-x64
+          name: keyboard-hub-windows-x64
           path: |
-            release/Keystudio-windows-x64.exe
+            release/Keyboard-Hub-windows-x64.exe
             release/GK600FS-USB-Protocol.html
             release/SHA256SUMS.txt
           if-no-files-found: error
@@ -133,7 +134,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: keystudio-windows-x64
+          name: keyboard-hub-windows-x64
           path: release
 
       - name: Create or update release assets
@@ -145,9 +146,9 @@ jobs:
         run: |
           gh release view $env:VERSION_TAG --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:VERSION_TAG release/Keystudio-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt --repo $env:GH_REPO --clobber
+            gh release upload $env:VERSION_TAG release/Keyboard-Hub-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt --repo $env:GH_REPO --clobber
           } else {
-            $options = @('--repo', $env:GH_REPO, '--verify-tag', '--title', "Keystudio $env:VERSION_TAG", '--generate-notes')
+            $options = @('--repo', $env:GH_REPO, '--verify-tag', '--title', "Keyboard Hub $env:VERSION_TAG", '--generate-notes')
             # The most recently published stable tag is the current release,
             # even when its version is lower than an earlier release. A
             # prerelease must never replace the stable Latest release.
@@ -156,6 +157,6 @@ jobs:
             } else {
               $options += '--latest'
             }
-            gh release create $env:VERSION_TAG release/Keystudio-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt @options
+            gh release create $env:VERSION_TAG release/Keyboard-Hub-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt @options
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

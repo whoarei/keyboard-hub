@@ -1,4 +1,4 @@
-"""Recreate Keystudio's four-tile logo as a transparent, multi-size Windows icon.
+"""Recreate Keyboard Hub's four-tile logo as a transparent, multi-size Windows icon.
 
 Colors reproduce the visible CSS tiles on the app's dark background. Rendering
 at 8x before downsampling keeps the rotated, rounded corners clean at small sizes.

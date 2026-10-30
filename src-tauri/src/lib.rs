@@ -215,7 +215,7 @@ pub fn run() {
             profile_export::export_profile
         ])
         .run(tauri::generate_context!())
-        .expect("failed to start GK Studio");
+        .expect("failed to start Keyboard Hub");
 }
 
 #[cfg(test)]
@@ -452,7 +452,7 @@ mod device {
                 0x102 => {
                     // WAIT_TIMEOUT
                     CloseHandle(handle);
-                    Err("另一个 Keystudio 正在同步键盘，请等待完成后重试".into())
+                    Err("另一个 Keyboard Hub 正在同步键盘，请等待完成后重试".into())
                 }
                 _ => {
                     let error = std::io::Error::last_os_error();
@@ -814,7 +814,7 @@ mod device {
                     Ok("busy") => assert!(guard
                         .err()
                         .expect("child must not acquire owned mutex")
-                        .contains("另一个 Keystudio")),
+                        .contains("另一个 Keyboard Hub")),
                     Ok("available") => assert!(guard.is_ok()),
                     _ => panic!("missing child expectation"),
                 }

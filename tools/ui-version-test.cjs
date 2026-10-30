@@ -31,6 +31,9 @@ const root = path.resolve(__dirname, '..', 'src');
   try {
     for (const [mode, expected] of [['desktop', 'v0.1.1'], ['error', '版本未知'], ['browser', '浏览器预览']]) {
       const {page, errors} = await open(mode);
+      assert.strictEqual(await page.title(), 'Keyboard Hub · GK600FS');
+      assert.strictEqual(await page.locator('.window-title').innerText(), 'KEYBOARD HUB');
+      assert.strictEqual(await page.locator('.brand strong').innerText(), 'KEYBOARD HUB');
       await page.locator('#window-version').getByText(expected, {exact:true}).waitFor();
       assert.strictEqual(await page.locator('#window-version').getAttribute('aria-label'), `应用版本：${expected}`);
       await page.locator('[data-page=settings]').click();
@@ -38,6 +41,13 @@ const root = path.resolve(__dirname, '..', 'src');
       await page.locator('[data-page=light]').click();
       await page.locator('[data-page=settings]').click();
       await page.locator('#app-version').getByText(expected, {exact:true}).waitFor();
+      await page.setViewportSize({width: 1024, height: 700});
+      const brandFits = await page.locator('.brand').evaluate(brand => {
+        const text = brand.querySelector('strong').getBoundingClientRect();
+        const bounds = brand.getBoundingClientRect();
+        return text.right <= bounds.right && text.height < 20;
+      });
+      assert(brandFits, 'brand name should fit on one line at minimum window width');
       assert.deepStrictEqual(errors, []);
       await page.close();
     }

@@ -1,6 +1,6 @@
-# Keystudio · GK600FS
+# Keyboard Hub · GK600FS
 
-基于 Tauri 2 的 Windows 桌面应用，面向安装包中标识为 `05AC:024F` 的 GK600FS 键盘。界面使用原驱动提供的 99 键布局。
+基于 Tauri 2 的 Windows 桌面应用，面向安装包中标识为 `05AC:024F` 的 GK600FS 键盘。界面使用原驱动提供的 99 键布局。项目原名 Keystudio，现已更名为 Keyboard Hub。
 
 为避免发布原厂程序、设备数据或本机信息，本仓库不包含原厂驱动、完整抓包和数据库；只保留测试所需的一份不含设备标识的宏报文样本。协议文档中引用的其他原始证据文件保存在原分析环境中，不随仓库分发。
 
@@ -18,7 +18,7 @@
 - 原驱动的部分命令和应答已抓包验证，包括上述一次宏写入及绑定。恢复出厂设置及固件升级均未实现。
 - `GK600FS_USB通信协议.html` 记录现有证据、设备查询结果和未知项。
 
-在 [GitHub Releases](https://github.com/whoarei/keyboard-hp/releases) 下载 Windows x64 便携程序和 HTML 协议文档。程序需要 Microsoft Edge WebView2 Runtime；启动新版前请关闭旧版窗口及原厂配置程序。
+在 [GitHub Releases](https://github.com/whoarei/keyboard-hub/releases) 下载 Windows x64 便携程序和 HTML 协议文档。程序需要 Microsoft Edge WebView2 Runtime；启动新版前请关闭旧版窗口及原厂配置程序。
 
 空方案可以在确认后发送空宏表并替换基础层。用户报告在 0.2.2 中使用空方案执行此操作后，应用提示宏表和基础层均获设备确认，实体 F12 不再输入 `a`，所试用的常用 Fn 组合正常；该次操作没有独立抓包或经过验证的设备配置读回。空表格式来自原程序静态分析，应用提示和按键观察不能证明设备中所有宏槽的内容已物理擦除或确认其全部行为。
 
