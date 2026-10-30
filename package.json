@@ -1,6 +1,6 @@
 {
   "name": "gk600fs-studio",
-  "version": "0.2.3",
+  "version": "0.1.0",
   "private": true,
   "description": "GK600FS keyboard companion desktop app",
   "scripts": {

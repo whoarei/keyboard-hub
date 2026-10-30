@@ -148,7 +148,14 @@ jobs:
             gh release upload $env:VERSION_TAG release/Keystudio-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt --repo $env:GH_REPO --clobber
           } else {
             $options = @('--repo', $env:GH_REPO, '--verify-tag', '--title', "Keystudio $env:VERSION_TAG", '--generate-notes')
-            if ($env:VERSION_TAG.Contains('-')) { $options += '--prerelease' }
+            # The most recently published stable tag is the current release,
+            # even when its version is lower than an earlier release. A
+            # prerelease must never replace the stable Latest release.
+            if ($env:VERSION_TAG.Contains('-')) {
+              $options += @('--prerelease', '--latest=false')
+            } else {
+              $options += '--latest'
+            }
             gh release create $env:VERSION_TAG release/Keystudio-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt @options
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,6 +1,6 @@
 [package]
 name = "gk-studio"
-version = "0.2.3"
+version = "0.1.0"
 description = "GK600FS keyboard configuration companion"
 authors = ["GK Studio"]
 edition = "2021"
