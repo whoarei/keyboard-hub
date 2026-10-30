@@ -1,0 +1,49 @@
+# Local builds and dependencies
+/dist/
+/node_modules/
+/src-tauri/target*/
+/src-tauri/gen/
+**/__pycache__/
+*.py[cod]
+
+# Original vendor software and extracted resources
+/extracted/
+/*.exe
+/strings_*.txt
+
+# Captures and local data: the single verified, device-identifier-free fixture
+# is required by the offline Rust tests.
+/hid_*.jsonl
+/evidence/*
+!/evidence/macro_first_save_20261030.bin
+*.db
+*.sqlite*
+.env*
+
+# Local research tools, downloaded binaries and browser profiles
+/tools/frida-python/
+/tools/pythonlibs/
+/tools/innoextract/
+/tools/*-smoke*/
+/tools/*-profile*/
+/tools/*.zip
+/tools/*.exe
+/tools/*.pdb
+/tools/*.png
+/tools/*disasm.txt
+/tools/*.txt
+/tools/*.bin
+/tools/*.py
+!/tools/generate_app_icon.py
+!/tools/inspect_macro_trace.py
+!/tools/test_inspect_macro_trace.py
+/tools/keymap-screenshot.cjs
+/device_info_tmp.cs
+/trace_*.py
+/github-host-key.tmp
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

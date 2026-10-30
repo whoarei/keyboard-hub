@@ -1,0 +1,154 @@
+name: Windows build and release
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Windows x64
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Select the stable Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install stable --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default stable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check application and tag versions
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $cargoManifest = Get-Content src-tauri/Cargo.toml -Raw
+          if ($cargoManifest -notmatch '(?m)^version\s*=\s*"([^"]+)"\s*$') {
+            throw 'Cannot read the application version from Cargo.toml.'
+          }
+          $cargoVersion = $Matches[1]
+          if ($packageVersion -ne $tauriVersion -or $packageVersion -ne $cargoVersion) {
+            throw "Version mismatch: package.json=$packageVersion, tauri.conf.json=$tauriVersion, Cargo.toml=$cargoVersion"
+          }
+          if ($env:REF_TYPE -eq 'tag') {
+            if ($env:REF_NAME -notmatch '^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
+              throw 'Release tags must use vMAJOR.MINOR.PATCH, optionally followed by a prerelease suffix.'
+            }
+            if ($env:REF_NAME.Substring(1) -cne $packageVersion) {
+              throw "Tag $env:REF_NAME does not match the application version $packageVersion."
+            }
+          }
+
+      - name: Check frontend JavaScript syntax
+        shell: pwsh
+        run: |
+          node --check src/app.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check src/window-chrome.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install frontend test dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx --no-install playwright install chromium
+
+      - name: Run isolated UI tests
+        shell: pwsh
+        run: |
+          $tests = @(
+            'tools/ui-macro-sync-test.cjs',
+            'tools/ui-macro-clear-test.cjs',
+            'tools/ui-keymap-sync-test.cjs',
+            'tools/ui-device-status-test.cjs',
+            'tools/ui-window-chrome-test.cjs',
+            'tools/ui-profile-export-test.cjs'
+          )
+          foreach ($test in $tests) {
+            Write-Host "Running $test"
+            node $test
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Run offline-safe Rust tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Build standalone application
+        run: cargo build --locked --release --features custom-protocol --manifest-path src-tauri/Cargo.toml
+
+      - name: Stage executable, protocol document and checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path release | Out-Null
+          Copy-Item src-tauri/target/release/gk-studio.exe release/Keystudio-windows-x64.exe
+          Copy-Item -LiteralPath 'GK600FS_USB通信协议.html' -Destination 'release/GK600FS-USB-Protocol.html'
+          $files = @('Keystudio-windows-x64.exe', 'GK600FS-USB-Protocol.html')
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -LiteralPath (Join-Path 'release' $file) -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $file"
+          }
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'release/SHA256SUMS.txt'), (($lines -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keystudio-windows-x64
+          path: |
+            release/Keystudio-windows-x64.exe
+            release/GK600FS-USB-Protocol.html
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+
+  release:
+    name: Publish tagged release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: keystudio-windows-x64
+          path: release
+
+      - name: Create or update release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION_TAG: ${{ github.ref_name }}
+        run: |
+          gh release view $env:VERSION_TAG --repo $env:GH_REPO *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:VERSION_TAG release/Keystudio-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt --repo $env:GH_REPO --clobber
+          } else {
+            $options = @('--repo', $env:GH_REPO, '--verify-tag', '--title', "Keystudio $env:VERSION_TAG", '--generate-notes')
+            if ($env:VERSION_TAG.Contains('-')) { $options += '--prerelease' }
+            gh release create $env:VERSION_TAG release/Keystudio-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt @options
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

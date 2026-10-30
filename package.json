@@ -1,0 +1,15 @@
+{
+  "name": "gk600fs-studio",
+  "version": "0.2.3",
+  "private": true,
+  "description": "GK600FS keyboard companion desktop app",
+  "scripts": {
+    "dev": "node tools/dev-server.cjs",
+    "desktop": "node tools/desktop.cjs",
+    "build": "cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "marked": "^17.0.5",
+    "playwright": "^1.62.1"
+  }
+}

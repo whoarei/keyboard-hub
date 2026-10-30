@@ -1,0 +1,20 @@
+[package]
+name = "gk-studio"
+version = "0.2.3"
+description = "GK600FS keyboard configuration companion"
+authors = ["GK Studio"]
+edition = "2021"
+
+[lib]
+name = "gk_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
