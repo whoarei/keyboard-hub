@@ -19,6 +19,8 @@
 *.db
 *.sqlite*
 .env*
+*.key
+*.key.pub
 
 # Local research tools, downloaded binaries and browser profiles
 /tools/frida-python/

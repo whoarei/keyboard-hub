@@ -53,38 +53,55 @@ export function render(w) {
         </div>
         <button id="refresh-settings" class="subtle-button" style="margin-top:12px">重新检测设备</button>
       </section>
-      <section class="panel settings-card">
-        <div class="eyebrow">ABOUT THIS WORKSPACE</div>
-        <h2>关于配置同步</h2>
-        <p>
-          设备通过 HID
-          查询识别。灯效同步会写入所列灯效参数；基础层普通键盘映射可整层替换；宏可与基础层整表同步；逐键灯光仍保存在本机。
-        </p>
-        <div class="soft-note warning">
-          ${icon('info')}
-          <span>
-            <b>同步会覆盖设备设置。</b>
-            灯效同步写入整组灯效参数；基础层映射同步替换整层。宏同步会替换宏表和基础层；Fn
-            层和逐键灯光尚不可直接同步。预览显示的是本地草稿。
-          </span>
-        </div>
-        <div class="info-row" style="margin-top:16px">
-          <span>数据位置</span>
-          <strong>本机应用存储</strong>
-        </div>
-        <div class="info-row">
-          <span>方案格式</span>
-          <strong>Keyboard Hub JSON</strong>
-        </div>
-        <div class="info-row">
-          <span>应用版本</span>
-          <strong id="app-version">版本未知</strong>
-        </div>
-      </section>
+      <div class="settings-stack">
+        <section class="panel settings-card update-card">
+          <div class="eyebrow">APP UPDATES</div>
+          <div class="update-row">
+            <h2>应用更新</h2>
+            <strong id="app-version">版本未知</strong>
+          </div>
+          <div class="update-row update-check">
+            <div>
+              <div id="update-status" role="status"></div>
+              <small id="update-time"></small>
+            </div>
+            <button type="button" id="update-check" class="subtle-button">检查更新</button>
+          </div>
+          <label class="update-row update-auto">
+            启动时自动检查更新
+            <input type="checkbox" role="switch" id="update-auto" />
+          </label>
+        </section>
+        <section class="panel settings-card">
+          <div class="eyebrow">ABOUT THIS WORKSPACE</div>
+          <h2>关于配置同步</h2>
+          <p>
+            设备通过 HID
+            查询识别。灯效同步会写入所列灯效参数；基础层普通键盘映射可整层替换；宏可与基础层整表同步；逐键灯光仍保存在本机。
+          </p>
+          <div class="soft-note warning">
+            ${icon('info')}
+            <span>
+              <b>同步会覆盖设备设置。</b>
+              灯效同步写入整组灯效参数；基础层映射同步替换整层。宏同步会替换宏表和基础层；Fn
+              层和逐键灯光尚不可直接同步。预览显示的是本地草稿。
+            </span>
+          </div>
+          <div class="info-row" style="margin-top:16px">
+            <span>数据位置</span>
+            <strong>本机应用存储</strong>
+          </div>
+          <div class="info-row">
+            <span>方案格式</span>
+            <strong>Keyboard Hub JSON</strong>
+          </div>
+        </section>
+      </div>
     </div>
   `;
 }
 
 export function bind(w) {
+  w.updates.bindSettings();
   $('#refresh-settings').addEventListener('click', () => w.sync.refresh());
 }

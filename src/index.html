@@ -19,8 +19,11 @@
         <span class="window-title">KEYBOARD HUB</span>
         <span class="window-title-divider" aria-hidden="true"></span>
         <span class="window-subtitle">GK600FS</span>
-        <span id="window-version" class="window-version" aria-label="应用版本">版本未知</span>
       </div>
+      <button type="button" id="window-version" class="window-version" aria-label="应用版本" disabled>
+        版本未知
+      </button>
+      <div class="window-spacer" data-tauri-drag-region="deep"></div>
       <div class="window-controls" aria-label="窗口控制">
         <button class="window-control" id="window-minimize" type="button" aria-label="最小化" title="最小化">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5h9" /></svg>
@@ -107,6 +110,8 @@
       </main>
     </div>
     <div id="toast" role="status" aria-live="polite"></div>
+    <button type="button" id="update-notice" hidden></button>
+    <dialog id="update-dialog" aria-labelledby="update-title"></dialog>
     <input type="file" id="import-file" accept="application/json,.json" hidden />
     <script type="module" src="./window-chrome.js"></script>
     <script type="module" src="./version.js"></script>

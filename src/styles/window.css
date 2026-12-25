@@ -11,8 +11,10 @@
   top: 0;
   z-index: 10;
 }
-.window-drag {
+.window-spacer {
   flex: 1;
+}
+.window-drag {
   min-width: 0;
   display: flex;
   align-items: center;
@@ -142,7 +144,9 @@
   top: 36px;
 }
 .window-version {
-  pointer-events: none;
+  position: relative;
+  align-self: center;
+  margin-left: 9px;
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
@@ -156,4 +160,21 @@
     'Microsoft YaHei',
     sans-serif;
   letter-spacing: 0.02em;
+}
+.window-version:disabled {
+  cursor: default;
+}
+.window-version:enabled:hover {
+  border-color: var(--lime);
+}
+.window-version.has-update::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  width: 7px;
+  height: 7px;
+  background: #ff7068;
+  border: 2px solid #11161d;
+  border-radius: 50%;
 }

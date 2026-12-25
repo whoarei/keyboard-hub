@@ -24,11 +24,15 @@ mod macro_sync;
 mod macro_transaction;
 mod macro_transport;
 mod profile_export;
+#[cfg(windows)]
+mod updates;
 
 fn configure<R: tauri::Runtime>(
     builder: tauri::Builder<R>,
     driver: impl backend::Backend,
 ) -> tauri::Builder<R> {
+    #[cfg(windows)]
+    let builder = builder.manage(updates::Updates::default());
     builder
         .manage(commands::Service::new(driver))
         .invoke_handler(tauri::generate_handler![
@@ -36,7 +40,19 @@ fn configure<R: tauri::Runtime>(
             commands::apply_lighting,
             commands::replace_top_keymap,
             commands::sync_macros,
-            profile_export::export_profile
+            profile_export::export_profile,
+            #[cfg(windows)]
+            updates::check_for_update,
+            #[cfg(windows)]
+            updates::restore_update,
+            #[cfg(windows)]
+            updates::download_update,
+            #[cfg(windows)]
+            updates::cancel_update,
+            #[cfg(windows)]
+            updates::install_update,
+            #[cfg(windows)]
+            updates::open_update_page
         ])
 }
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -51,6 +67,8 @@ pub fn run() {
             let _ = window.set_focus();
         }
     }));
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     configure(builder, device::native())
         .on_window_event(|window, event| {
             use tauri::Manager;

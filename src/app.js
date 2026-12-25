@@ -2,6 +2,7 @@ import { $, icon, toast } from './components/common.js';
 import { updateStatus, dismissReview } from './components/status.js';
 import { loadProfiles, STORAGE } from './stores/profiles.js';
 import { SyncSession } from './stores/sync.js';
+import { Updates } from './components/updates.js';
 import { Recorder } from './domain/recorder.js';
 import * as light from './views/lighting.js';
 import * as keys from './views/keymap.js';
@@ -81,6 +82,7 @@ function createWorkspace(layout, store) {
     },
   };
   w.sync = new SyncSession(w);
+  w.updates = new Updates(w);
   return w;
 }
 
@@ -130,6 +132,7 @@ try {
   bindShell(workspace);
   workspace.render();
   void workspace.sync.monitor();
+  void workspace.updates.start();
 } catch (error) {
   $('#content').textContent = '启动失败。' + error.message;
 }

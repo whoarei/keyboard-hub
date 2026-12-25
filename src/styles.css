@@ -5,6 +5,7 @@
 @import url('./styles/responsive.css');
 @import url('./styles/sync.css');
 @import url('./styles/window.css');
+@import url('./styles/updates.css');
 .draft-notice:not([hidden]) {
   display: flex;
   align-items: center;

@@ -6,12 +6,21 @@
 
 ## 安装与卸载
 
-本分支版本为 **0.1.2**。后续 Windows x64 版本只提供安装程序。发布后可在 [GitHub Releases](https://github.com/whoarei/keyboard-hub/releases) 下载 `Keyboard-Hub-windows-x64-setup.exe`、HTML 协议文档和 `SHA256SUMS.txt`。
+本分支版本为 **0.1.3**。Windows x64 用户请下载[最新安装程序](https://github.com/whoarei/keyboard-hub/releases/latest/download/Keyboard-Hub-windows-x64-setup.exe)。[GitHub Releases](https://github.com/whoarei/keyboard-hub/releases) 还提供 HTML 协议文档和 `SHA256SUMS.txt`。
 
 1. 等待键盘同步结束，退出旧版 Keyboard Hub。从旧便携版迁移时，建议先导出重要方案。安装程序不会删除旧版 EXE。
 2. 运行安装程序，按简体中文向导为当前 Windows 用户安装。默认目录为 `%LOCALAPPDATA%\Keyboard Hub`。如果系统缺少 Microsoft Edge WebView2 Runtime，安装时需要联网下载。
 3. 在开始菜单打开 **Keyboard Hub**。安装版沿用同一用户的本地草稿目录。确认方案正常后，可自行删除旧版 EXE。
 4. 卸载时先退出程序，再从 Windows 设置的“已安装的应用”中卸载 Keyboard Hub。勾选“删除应用程序数据”会同时清除本机草稿和恢复副本。
+
+### 应用更新
+
+从 0.1.3 起可在“设备设置 → 应用更新”或标题栏版本号处检查更新。旧版用户需要先手动安装一次。此功能只更新 Keyboard Hub，不修改键盘固件或设备配置。
+
+- 启动时默认向本项目的 GitHub Releases 检查正式版，24 小时内最多自动检查一次。可关闭自动检查。自动检查失败时不会弹窗。跳过的版本仍可手动查到。
+- 点击版本号旁的红点查看说明和大小。选择“立即下载”后可取消或切到后台。选择“稍后安装”会保留已校验的安装包，重启时会再次验证本地缓存。
+- 选择“立即重启并更新”才会启动安装程序。请先结束宏录制、等待同步和导出完成，并处理草稿保存或恢复提示。安装完成后应用会重新打开。
+- 下载或验签失败时可重新下载，安装失败时也可以从发布页手动安装。只有实际运行的版本与目标版本相符时才显示更新成功。
 
 ## 使用前先确认
 
@@ -137,9 +146,17 @@ node tools/ui-recovery-test.cjs
 
 ## 版本发布
 
-保持 `package.json`、`package-lock.json` 的根版本及根包版本、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 的本项目条目和 `src-tauri/tauri.conf.json` 一致。可用 `python -B tools/check_release.py --tag v0.1.2` 核对候选标签。
+保持 `package.json`、`package-lock.json` 的根版本及根包版本、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 的本项目条目和 `src-tauri/tauri.conf.json` 一致。可用 `python -B tools/check_release.py --tag v0.1.3` 核对候选标签。建议在 `releases/<版本>.md` 编写简短的中文更新说明，缺省时从 Git 提交标题生成。
 
 Windows CI 检查版本、格式、协议文档、界面、日志分析和 Rust 代码，再运行 `npm run build`。上传前在临时目录静默安装和卸载，核对安装包与已安装程序的产品名称、版本和 Windows 卸载记录。推送对应的版本标签后，发布 `Keyboard-Hub-windows-x64-setup.exe`、`GK600FS-USB-Protocol.html` 和 `SHA256SUMS.txt`。普通分支构建不发布 Release。硬件测试不会在 CI 中运行。
+
+正式标签额外执行 `tools/package-update.ps1`。只有签名步骤读取 GitHub Actions 中的 `TAURI_SIGNING_PRIVATE_KEY` 和可选的 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。Tauri CLI 把版本写入安装包签名，CI 用客户端公钥验签后才会发布 `.exe.sig` 和 `latest.json`。客户端只读取本仓库 Latest 发布的清单，只接受更高的正式版本和对应标签下的 Windows x64 安装包。预发布不替换 Latest。本地普通构建不需要私钥。请妥善备份签名密钥，勿提交私钥或密码。
+
+正式版上线后可以运行以下命令，从旧版测试客户端检查线上更新、下载并验签。该命令不会启动安装程序。
+
+```powershell
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib updates::tests::verify_published_update -- --ignored --exact --nocapture
+```
 
 ## 历史验证范围
 
