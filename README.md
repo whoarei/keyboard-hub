@@ -4,9 +4,18 @@
 
 为避免发布原厂程序、设备数据或本机信息，本仓库不包含原厂驱动、完整抓包和数据库；只保留测试所需的一份不含设备标识的宏报文样本。协议文档中引用的其他原始证据文件保存在原分析环境中，不随仓库分发。
 
+## 安装与卸载
+
+本分支版本为 **0.1.2**。后续 Windows x64 版本只提供安装程序。发布后可在 [GitHub Releases](https://github.com/whoarei/keyboard-hub/releases) 下载 `Keyboard-Hub-windows-x64-setup.exe`、HTML 协议文档和 `SHA256SUMS.txt`。
+
+1. 等待键盘同步结束，退出旧版 Keyboard Hub。从旧便携版迁移时，建议先导出重要方案。安装程序不会删除旧版 EXE。
+2. 运行安装程序，按简体中文向导为当前 Windows 用户安装。默认目录为 `%LOCALAPPDATA%\Keyboard Hub`。如果系统缺少 Microsoft Edge WebView2 Runtime，安装时需要联网下载。
+3. 在开始菜单打开 **Keyboard Hub**。安装版沿用同一用户的本地草稿目录。确认方案正常后，可自行删除旧版 EXE。
+4. 卸载时先退出程序，再从 Windows 设置的“已安装的应用”中卸载 Keyboard Hub。勾选“删除应用程序数据”会同时清除本机草稿和恢复副本。
+
 ## 使用前先确认
 
-本分支版本为 **0.1.2**。Windows x64 便携程序和 HTML 协议文档的已发布版本见 [GitHub Releases](https://github.com/whoarei/keyboard-hub/releases)。程序需要 Microsoft Edge WebView2 Runtime。本文中的 0.1.4、0.1.7、0.2.0、0.2.2 等版本号来自旧项目的历史试验记录，不能据此判断当前发布顺序。
+本文中的 0.1.4、0.1.7、0.2.0、0.2.2 等版本号来自旧项目的历史试验记录，不能据此判断当前发布顺序。
 
 1. 键盘切到 USB 有线模式，退出原厂驱动和旧版配置工具，只连接一把待配置的键盘。重复启动新版会唤起已有窗口。
 2. 设备设置页应显示“已连接”。界面显示的配置来自**本机草稿**，程序无法读取或备份键盘里已有的灯效、键位和宏表。导出的 JSON 也只包含当前本地方案。
@@ -52,7 +61,7 @@ python -m pip install --only-binary=:all: -r requirements-test.txt
 
 - `npm run desktop` 启动本地开发服务并运行 Tauri 调试版。请先退出已经运行的桌面版。
 - `npm run dev` 在 [本地预览地址](http://127.0.0.1:1420) 提供纯浏览器界面。浏览器无法直接配置键盘。
-- `npm run build` 使用 `custom-protocol` 将前端资源嵌入 `src-tauri/target/release/gk-studio.exe`，直接运行无需预览服务器。此命令不生成安装包。
+- `npm run build` 使用项目锁定的 Tauri CLI 构建 Windows 安装程序。首次打包需要联网获取 NSIS 工具。x64 安装包位于 `src-tauri/target/release/bundle/nsis/Keyboard Hub_<版本>_x64-setup.exe`。
 
 ### 本地检查
 
@@ -130,7 +139,7 @@ node tools/ui-recovery-test.cjs
 
 保持 `package.json`、`package-lock.json` 的根版本及根包版本、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock` 的本项目条目和 `src-tauri/tauri.conf.json` 一致。可用 `python -B tools/check_release.py --tag v0.1.2` 核对候选标签。
 
-推送对应的版本标签后，Windows CI 检查版本、格式、协议文档、界面、日志分析和 Rust 代码，并在上传前核对 EXE 的产品名称与版本。发布内容为 Windows x64 便携程序、协议 HTML 和 SHA-256 校验文件。普通分支构建不发布 Release。硬件测试不会在 CI 中运行。
+Windows CI 检查版本、格式、协议文档、界面、日志分析和 Rust 代码，再运行 `npm run build`。上传前在临时目录静默安装和卸载，核对安装包与已安装程序的产品名称、版本和 Windows 卸载记录。推送对应的版本标签后，发布 `Keyboard-Hub-windows-x64-setup.exe`、`GK600FS-USB-Protocol.html` 和 `SHA256SUMS.txt`。普通分支构建不发布 Release。硬件测试不会在 CI 中运行。
 
 ## 历史验证范围
 

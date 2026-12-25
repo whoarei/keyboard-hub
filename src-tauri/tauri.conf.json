@@ -28,11 +28,20 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Keyboard Hub",
     "targets": [
       "nsis"
     ],
     "icon": [
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese"],
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
+    }
   }
 }

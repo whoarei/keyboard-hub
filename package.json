@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node tools/dev-server.cjs",
     "desktop": "node tools/desktop.cjs",
-    "build": "cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo.toml",
+    "build": "tauri build -- --locked",
     "test": "node tools/test-node.cjs && node tools/run-ui-tests.cjs",
     "format": "prettier --write \"src/**/*.js\" \"src/**/*.css\" src/index.html \"tools/ui-*.cjs\" tools/run-ui-tests.cjs tools/render_protocol.cjs tools/desktop.cjs tools/dev-server.cjs tools/test-node.cjs \"tools/coverage/*.cjs\"",
     "format:check": "prettier --check \"src/**/*.js\" \"src/**/*.css\" src/index.html \"tools/ui-*.cjs\" tools/run-ui-tests.cjs tools/render_protocol.cjs tools/desktop.cjs tools/dev-server.cjs tools/test-node.cjs \"tools/coverage/*.cjs\"",
@@ -15,6 +15,7 @@
     "coverage": "python -B tools/coverage/run.py"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
     "istanbul-lib-coverage": "3.2.2",
     "istanbul-lib-instrument": "6.0.3",
     "marked": "^17.0.5",

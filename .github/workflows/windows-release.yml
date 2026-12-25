@@ -65,7 +65,7 @@ jobs:
           node --check src/window-chrome.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Install frontend test dependencies
+      - name: Install build and test dependencies
         run: npm ci
 
       - name: Install Playwright Chromium
@@ -100,32 +100,55 @@ jobs:
             coverage/coverage.json
           if-no-files-found: warn
 
-      - name: Build standalone application
-        run: cargo build --locked --release --features custom-protocol --manifest-path src-tauri/Cargo.toml
+      - name: Build Windows NSIS installer
+        run: npm run build
 
-      - name: Stage executable, protocol document and checksums
+      - name: Stage installer, protocol document and checksums
         shell: pwsh
         run: |
           $expected = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
-          $binary = Get-Item -LiteralPath src-tauri/target/release/gk-studio.exe
-          if ($binary.VersionInfo.ProductVersion -cne $expected -or $binary.VersionInfo.ProductName -cne 'Keyboard Hub') {
-            throw "Unexpected application metadata in $($binary.Name), expected Keyboard Hub $expected"
+          $installer = Get-Item -LiteralPath "src-tauri/target/release/bundle/nsis/Keyboard Hub_${expected}_x64-setup.exe"
+          if ($installer.VersionInfo.ProductVersion -cne $expected -or $installer.VersionInfo.ProductName -cne 'Keyboard Hub') {
+            throw "Unexpected installer metadata in $($installer.Name), expected Keyboard Hub $expected"
           }
           New-Item -ItemType Directory -Path release | Out-Null
-          Copy-Item src-tauri/target/release/gk-studio.exe release/Keyboard-Hub-windows-x64.exe
+          Copy-Item -LiteralPath $installer.FullName -Destination 'release/Keyboard-Hub-windows-x64-setup.exe'
           Copy-Item -LiteralPath 'GK600FS_USB通信协议.html' -Destination 'release/GK600FS-USB-Protocol.html'
-          $files = @('Keyboard-Hub-windows-x64.exe', 'GK600FS-USB-Protocol.html')
+          $files = @('Keyboard-Hub-windows-x64-setup.exe', 'GK600FS-USB-Protocol.html')
           $lines = foreach ($file in $files) {
             $hash = (Get-FileHash -LiteralPath (Join-Path 'release' $file) -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $file"
           }
           [System.IO.File]::WriteAllText((Join-Path $PWD 'release/SHA256SUMS.txt'), (($lines -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
 
+      - name: Verify silent installation and removal
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $installer = Get-Item -LiteralPath 'release/Keyboard-Hub-windows-x64-setup.exe'
+          $destination = Join-Path $env:RUNNER_TEMP 'Keyboard Hub'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Keyboard Hub'
+          $app = Join-Path $destination 'gk-studio.exe'
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$destination" -WindowStyle Hidden -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "Installer failed with code $($setup.ExitCode)" }
+          $metadata = (Get-Item -LiteralPath $app).VersionInfo
+          if ($metadata.ProductName -cne 'Keyboard Hub' -or $metadata.ProductVersion -cne $installer.VersionInfo.ProductVersion) {
+            throw 'Unexpected installed application metadata'
+          }
+          $installed = Get-ItemProperty -LiteralPath $key
+          if ($installed.DisplayName -cne $metadata.ProductName -or $installed.DisplayVersion -cne $metadata.ProductVersion) {
+            throw 'Incorrect Windows uninstall entry'
+          }
+          $uninstall = Start-Process -FilePath (Join-Path $destination 'uninstall.exe') -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath $app) -or (Test-Path -LiteralPath $key)) {
+            throw 'Uninstallation failed'
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: keyboard-hub-windows-x64
           path: |
-            release/Keyboard-Hub-windows-x64.exe
+            release/Keyboard-Hub-windows-x64-setup.exe
             release/GK600FS-USB-Protocol.html
             release/SHA256SUMS.txt
           if-no-files-found: error
@@ -150,9 +173,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION_TAG: ${{ github.ref_name }}
         run: |
+          $assets = @('release/Keyboard-Hub-windows-x64-setup.exe', 'release/GK600FS-USB-Protocol.html', 'release/SHA256SUMS.txt')
           gh release view $env:VERSION_TAG --repo $env:GH_REPO *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $env:VERSION_TAG release/Keyboard-Hub-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt --repo $env:GH_REPO --clobber
+            gh release upload $env:VERSION_TAG @assets --repo $env:GH_REPO --clobber
           } else {
             $options = @('--repo', $env:GH_REPO, '--verify-tag', '--title', "Keyboard Hub $env:VERSION_TAG", '--generate-notes')
             # The most recently published stable tag is the current release,
@@ -163,6 +187,6 @@ jobs:
             } else {
               $options += '--latest'
             }
-            gh release create $env:VERSION_TAG release/Keyboard-Hub-windows-x64.exe release/GK600FS-USB-Protocol.html release/SHA256SUMS.txt @options
+            gh release create $env:VERSION_TAG @assets @options
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
