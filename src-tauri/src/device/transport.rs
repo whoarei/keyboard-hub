@@ -50,34 +50,27 @@ impl crate::transport::Transport for HidTransport<'_> {
                 .as_millis()
                 .min(u32::MAX as u128) as u32;
             let wait_result = WaitForSingleObject(event, wait_ms);
-            if wait_result != 0 {
-                // Drain cancellation before the stack buffer/OVERLAPPED can be freed.
-                CancelIoEx(self.handle.as_raw_handle(), &mut overlapped);
-                GetOverlappedResult(
+            let wait = match wait_result {
+                0 => Ok(()),
+                0x102 => Err("设备应答超时".into()),
+                _ => Err(std::io::Error::last_os_error().to_string()),
+            };
+            crate::transport::complete_read(wait, |cancel| {
+                if cancel {
+                    CancelIoEx(self.handle.as_raw_handle(), &mut overlapped);
+                }
+                if GetOverlappedResult(
                     self.handle.as_raw_handle(),
                     &mut overlapped,
                     &mut returned,
-                    1,
-                );
-                return Err(if wait_result == 0x102 {
-                    "设备应答超时".into()
+                    i32::from(cancel),
+                ) == 0
+                {
+                    Err(std::io::Error::last_os_error().to_string())
                 } else {
-                    std::io::Error::last_os_error().to_string()
-                });
-            }
-            if GetOverlappedResult(
-                self.handle.as_raw_handle(),
-                &mut overlapped,
-                &mut returned,
-                0,
-            ) == 0
-            {
-                return Err(std::io::Error::last_os_error().to_string());
-            }
-            if returned != 64 {
-                return Err(format!("设备应答长度异常：{returned}（预期 64）"));
-            }
-            Ok(())
+                    Ok(returned)
+                }
+            })
         }
     }
 }

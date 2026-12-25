@@ -29,6 +29,7 @@ export function render(w) {
     m = p.macros[0];
     w.macroId = m.id;
   }
+  const visibleEvents = m ? recorder.eventsFor(m) : [];
   return /* HTML */ `
     ${header(w, '宏管理器', '把一连串动作，变成一次轻松按下。', 'CREATE YOUR SHORTCUT / 03')}
     <div class="macro-layout">
@@ -46,7 +47,7 @@ export function render(w) {
                 (x) => /* HTML */ `
                   <button class="list-item ${x.id === m?.id ? 'active' : ''}" data-macro="${esc(x.id)}">
                     ${esc(x.name)}
-                    <small>${x.events.length} 个事件</small>
+                    <small>${recorder.eventsFor(x).length} 个事件</small>
                   </button>
                 `,
               )
@@ -128,8 +129,8 @@ export function render(w) {
                   : '录制仅在本窗口聚焦时生效；系统级全局录制不可用。'}
               </p>
               <div class="event-list">
-                ${m.events.length
-                  ? m.events.map((e, i) => eventRow(e, i, recorder.active)).join('')
+                ${visibleEvents.length
+                  ? visibleEvents.map((e, i) => eventRow(e, i, recorder.active)).join('')
                   : '<div class="empty-state"><strong>从第一个动作开始</strong>录制按键或手动添加事件。</div>'}
               </div>
             `
@@ -151,8 +152,8 @@ function macroPreviewControls(w) {
       ${icon('info')}
       <span>
         <b>整表同步</b>
-        · 宏同步会覆盖设备宏表与基础层；请先检查全部内容和影响。本次在 F12
-        上验证了播放一次及三次；其他按键、动作和模式尚未逐一验证。
+        · 宏同步会覆盖设备宏表与基础层，请先检查全部内容和影响。历史样机在 F12
+        上观察到播放一次及三次的效果，其他按键、动作和模式尚未逐一验证。
       </span>
     </div>
     <button class="subtle-button" id="macro-preview" ${recorder.active || macroBusy ? 'disabled' : ''}>
@@ -223,9 +224,9 @@ function showPreview(w) {
       (b) => /* HTML */ `
         <li>
           ${b.layer === 'top' ? '基础层' : 'Fn 层'} ${esc(b.label)} →
-          ${esc(b.name)}${b.index === undefined ? '' : `（槽 ${b.index}）`}${b.layer === 'fn'
-            ? '（仅草稿，不写入）'
-            : ''}
+          ${esc(b.name)}${b.index === undefined ? '' : `（槽 ${b.index}）`}
+          <small>（来源键 ${b.keyIndex}）</small>
+          ${b.layer === 'fn' ? '（仅草稿，不写入）' : ''}
         </li>
       `,
     )
@@ -233,7 +234,12 @@ function showPreview(w) {
   const otherTop = d.otherTop
     .map(
       (x) => /* HTML */ `
-        <li>基础层 ${esc(x.label)} → ${esc(x.target)}</li>
+        <li>
+          基础层 ${esc(x.label)} → ${esc(x.target)}
+          <small>
+            （来源键 ${x.keyIndex}，目标 HID 0x${x.usage.toString(16).toUpperCase().padStart(2, '0')}）
+          </small>
+        </li>
       `,
     )
     .join('');
@@ -468,7 +474,7 @@ export function bindRecording(w) {
     renderFrame = 0;
     const list = $('.event-list');
     if (!recorder.active || !list) return;
-    const events = recorder.macro.events;
+    const events = recorder.events;
     const count = list.querySelectorAll('.event-row').length;
     if (count === events.length) return;
     if (!count) list.replaceChildren();

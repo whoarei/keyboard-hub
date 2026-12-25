@@ -130,6 +130,16 @@ pub fn run<T: Transport>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn all_menu_codes_match_the_frontend_and_protocol_fixture() {
+        let modes: Vec<(String, String)> =
+            serde_json::from_str(include_str!("../../tests/lighting-modes.json")).unwrap();
+        assert_eq!(modes.len(), 20);
+        for (code, (label, mode)) in modes.iter().enumerate() {
+            assert_eq!(mode_code(mode), Some(code as u8), "{label}");
+        }
+    }
+
     struct Mock {
         sent: Vec<[u8; REPORT]>,
         bad_checksum: bool,

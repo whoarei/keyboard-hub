@@ -1,3 +1,4 @@
+import { keyboardTarget } from '../domain/keymap.js';
 import { allEffects, DIRECTION_CODES } from '../domain/lighting.js';
 export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 export const newProfile = (name = '我的配置') => ({
@@ -16,24 +17,9 @@ export const newProfile = (name = '我的配置') => ({
   macros: [],
 });
 
-function normalize(p) {
-  p.light ||= {};
-  p.light.effect ||= '静态恒亮';
-  p.light.brightness ??= 75;
-  p.light.speed ??= 50;
-  p.light.color ||= '#b5e882';
-  p.light.perKey ||= {};
-  p.light.randomColor ??= true;
-  p.light.direction ||= 'right';
-  p.mapping ||= { top: {}, fn: {} };
-  p.mapping.top ||= {};
-  p.mapping.fn ||= {};
-  p.macros ||= [];
-  for (const m of p.macros) {
-    m.repeat ||= { mode: 'once', count: 1 };
-  }
-  return p;
-}
+// Format v1 permits missing direction, randomColor and macro repeat settings.
+// The tables are required. Defaulting a malformed table to empty would authorize
+// replacing all device mappings or clearing its macro directory.
 export function validateImportedProfile(data, keys) {
   const fail = (detail) => {
     throw Error(`方案内容无效：${detail}`);
@@ -92,7 +78,14 @@ export function validateImportedProfile(data, keys) {
         m.value.length > 100
       )
         fail('按键映射不正确');
-      mapping[layerName][id] = { type: m.type, value: m.value };
+      let value = m.value;
+      // Empty strings are unfinished local choices, blocked by the preview.
+      if (m.type === '键盘按键' && value !== '') {
+        const target = keyboardTarget(keys, value);
+        if (!target) fail('目标按键不属于当前键盘布局');
+        value = String(target.code);
+      }
+      mapping[layerName][id] = { type: m.type, value };
     }
   }
   const ids = new Set();
@@ -148,6 +141,7 @@ export function loadProfiles(keys) {
     conflict = false,
     failure = '',
     damaged = false,
+    awaitingReview = false,
     backupNeeded = false;
   const profiles = [];
   const ids = new Set();
@@ -158,11 +152,12 @@ export function loadProfiles(keys) {
       const parsed = JSON.parse(saved);
       if (!Array.isArray(parsed?.profiles) || !parsed.profiles.length) throw Error('invalid data');
       activeId = parsed.activeId;
+      awaitingReview = parsed.recoveryPending === true;
       for (const item of parsed.profiles) {
         try {
           if (typeof item?.id !== 'string' || !item.id.trim() || ids.has(item.id)) throw Error('invalid id');
           const checked = validateImportedProfile(
-            { profile: normalize(item), version: 1, format: 'keystudio-profile' },
+            { profile: item, version: 1, format: 'keystudio-profile' },
             keys,
           );
           ids.add(item.id);
@@ -177,6 +172,7 @@ export function loadProfiles(keys) {
     else damaged = true;
   }
   backupNeeded = damaged;
+  damaged ||= awaitingReview;
   if (!profiles.length) profiles.push(newProfile('默认配置'));
   const state = { profiles, activeId: ids.has(activeId) ? activeId : profiles[0].id };
   function checkCurrent() {
@@ -187,7 +183,7 @@ export function loadProfiles(keys) {
     }
     return !conflict;
   }
-  function save() {
+  function persist(acceptRecovery) {
     if (!checkCurrent()) return false;
     try {
       // Never replace a damaged store unless the original can be retained intact.
@@ -195,7 +191,8 @@ export function loadProfiles(keys) {
         localStorage.setItem(STORAGE + '.recovery.' + uid(), saved);
         backupNeeded = false;
       }
-      const next = JSON.stringify(state);
+      // An auto-save must not acknowledge recovery, including across restarts.
+      const next = JSON.stringify(damaged && !acceptRecovery ? { ...state, recoveryPending: true } : state);
       localStorage.setItem(STORAGE, next);
       saved = next;
       failure = '';
@@ -207,7 +204,7 @@ export function loadProfiles(keys) {
   }
   return {
     state,
-    save,
+    save: () => persist(false),
     checkCurrent,
     get conflict() {
       return conflict;
@@ -222,7 +219,7 @@ export function loadProfiles(keys) {
       return damaged && !failure && !conflict;
     },
     acceptRecovery() {
-      if (save()) {
+      if (persist(true)) {
         damaged = false;
         return true;
       }

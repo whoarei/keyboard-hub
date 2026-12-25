@@ -1,5 +1,5 @@
 //! Full Top-layer replacement, based on the original driver. No Fn or macro writes.
-use crate::transport::{checksum, command, Transport};
+use crate::transport::{checksum, command, SystemTiming, Timing, Transport};
 use crate::TopMapping;
 use std::time::{Duration, Instant};
 const REPORT: usize = 65;
@@ -7,25 +7,33 @@ const DELAY: Duration = Duration::from_millis(15);
 
 fn checked<T: Transport>(
     t: &mut T,
+    clock: &mut impl Timing,
     code: u8,
     count: u8,
     checksum: Option<u16>,
     deadline: Instant,
 ) -> Result<(), String> {
-    if Instant::now() >= deadline {
+    if clock.now() >= deadline {
         return Err("recovery deadline exceeded; device state unknown".into());
     }
     let original = command(code, count);
     let mut outgoing = original;
     t.set(&mut outgoing)
         .map_err(|e| format!("SetFeature {code:02X} failed: {e}; state unknown"))?;
-    std::thread::sleep(DELAY);
-    if Instant::now() >= deadline {
+    clock.sleep(DELAY);
+    if clock.now() >= deadline {
         return Err("recovery deadline exceeded; device state unknown".into());
     }
     let mut response = original;
     t.get(&mut response)
         .map_err(|e| format!("GetFeature {code:02X} failed: {e}; state unknown"))?;
+    // Especially important for the final ACK: there is no next command to
+    // check the deadline if the transport completes its read late.
+    if clock.now() >= deadline {
+        return Err(format!(
+            "基础层命令 {code:02X} 应答超时，设备状态未知，请检查键盘"
+        ));
+    }
     if response[0] != 0 || response[1] != 4 || response[2] != code || response[4] != 1 {
         return Err(format!(
             "unexpected ACK for {code:02X}: {:02X}; state unknown",
@@ -40,7 +48,7 @@ fn checked<T: Transport>(
             ));
         }
     }
-    std::thread::sleep(DELAY);
+    clock.sleep(DELAY);
     Ok(())
 }
 const VALID_INDICES: &[u8] = &[
@@ -128,12 +136,21 @@ pub(crate) fn write_prepared_top<T: Transport>(
     data: &[u8; 576],
     deadline: Instant,
 ) -> Result<(), String> {
+    run_top(t, data, deadline, &mut SystemTiming)
+}
+
+fn run_top(
+    t: &mut impl Transport,
+    data: &[u8; 576],
+    deadline: Instant,
+    clock: &mut impl Timing,
+) -> Result<(), String> {
     validate_prepared_top(data)?;
     let checksum = checksum(data);
-    checked(t, 0x18, 0, None, deadline)?;
-    checked(t, 0x11, 9, None, deadline)?;
+    checked(t, clock, 0x18, 0, None, deadline)?;
+    checked(t, clock, 0x11, 9, None, deadline)?;
     for i in 0..9 {
-        if Instant::now() >= deadline {
+        if clock.now() >= deadline {
             return Err(format!(
                 "deadline exceeded before data block {i}; state unknown"
             ));
@@ -142,15 +159,41 @@ pub(crate) fn write_prepared_top<T: Transport>(
         block[1..].copy_from_slice(&data[i * 64..(i + 1) * 64]);
         t.set(&mut block)
             .map_err(|e| format!("data block {i} failed: {e}; state unknown"))?;
-        std::thread::sleep(DELAY);
+        clock.sleep(DELAY);
     }
-    checked(t, 0x02, 0, Some(checksum), deadline)?;
-    checked(t, 0xF0, 0, None, deadline)?;
+    checked(t, clock, 0x02, 0, Some(checksum), deadline)?;
+    checked(t, clock, 0xF0, 0, None, deadline)?;
     Ok(())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn whitelist_matches_the_shipped_layout() {
+        #[derive(serde::Deserialize)]
+        struct Key {
+            key_index: u8,
+            code: u8,
+        }
+        let keys: Vec<Key> =
+            serde_json::from_str(include_str!("../../src/keyboard-layout.json")).unwrap();
+        assert_eq!(keys.len(), 99);
+        let mut sources: Vec<_> = keys
+            .iter()
+            .map(|k| k.key_index)
+            .filter(|&i| i != 96)
+            .collect();
+        let mut targets: Vec<_> = keys
+            .iter()
+            .map(|k| k.code)
+            .filter(|u| (4..=164).contains(u))
+            .collect();
+        sources.sort_unstable();
+        targets.sort_unstable();
+        assert_eq!(sources, VALID_INDICES);
+        assert_eq!(targets, VALID_USAGES);
+    }
+
     struct Mock {
         sent: Vec<[u8; REPORT]>,
         bad_checksum: bool,
@@ -178,6 +221,78 @@ mod tests {
             Ok(())
         }
     }
+    #[test]
+    fn reply_at_or_after_deadline_never_completes_a_top_transaction() {
+        use std::cell::Cell;
+        struct Clock<'a>(&'a Cell<Instant>);
+        impl Timing for Clock<'_> {
+            fn now(&self) -> Instant {
+                self.0.get()
+            }
+            fn sleep(&mut self, d: Duration) {
+                self.0.set(self.now() + d)
+            }
+        }
+        struct Late<'a> {
+            inner: Mock,
+            clock: &'a Cell<Instant>,
+            late_code: u8,
+            arrival: Instant,
+        }
+        impl Transport for Late<'_> {
+            fn set(&mut self, data: &mut [u8; REPORT]) -> Result<(), String> {
+                self.inner.set(data)
+            }
+            fn get(&mut self, data: &mut [u8; REPORT]) -> Result<(), String> {
+                self.inner.get(data)?;
+                if data[2] == self.late_code {
+                    self.clock.set(self.arrival);
+                }
+                Ok(())
+            }
+        }
+        let mut data = [0u8; 576];
+        data[574..].copy_from_slice(&[0xaa, 0x55]);
+        for (code, expected_sends) in [(0x18, 1), (0x11, 2), (0x02, 12), (0xf0, 13)] {
+            for extra in [0, 90] {
+                let now = Cell::new(Instant::now());
+                let deadline = now.get() + Duration::from_secs(8);
+                let mut transport = Late {
+                    inner: Mock {
+                        sent: vec![],
+                        bad_checksum: false,
+                    },
+                    clock: &now,
+                    late_code: code,
+                    arrival: deadline + Duration::from_millis(extra),
+                };
+                let err = run_top(&mut transport, &data, deadline, &mut Clock(&now)).unwrap_err();
+                assert!(err.contains("应答超时"), "{err}");
+                assert_eq!(transport.inner.sent.len(), expected_sends);
+            }
+        }
+    }
+
+    #[test]
+    fn invalid_prepared_records_are_rejected_before_any_write() {
+        for (index, value) in [(575, 0), (572, 1), (96 * 4, 2), (4, 0xff), (5, 1)] {
+            let mut bytes = [0; 576];
+            bytes[574..].copy_from_slice(&[0xaa, 0x55]);
+            bytes[index] = value;
+            let mut transport = Mock {
+                sent: vec![],
+                bad_checksum: false,
+            };
+            assert!(write_prepared_top(
+                &mut transport,
+                &bytes,
+                Instant::now() + Duration::from_secs(1)
+            )
+            .is_err());
+            assert!(transport.sent.is_empty());
+        }
+    }
+
     #[test]
     fn emits_top_only_default_and_never_fn() {
         let mut m = Mock {

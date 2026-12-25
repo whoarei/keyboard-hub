@@ -1,5 +1,5 @@
 import { esc } from './common.js';
-import { labelFor } from '../domain/keymap.js';
+import { labelFor, keyDescription, canEditKey } from '../domain/keymap.js';
 function keyboardMarkup({ profile: p, page, selected, layer, keys }) {
   const isLight = page === 'light';
   return /* HTML */ `
@@ -16,7 +16,7 @@ function keyboardMarkup({ profile: p, page, selected, layer, keys }) {
           ];
           if (isLight && p.light.effect !== '关闭背光')
             style.push(`box-shadow:0 3px 1px #151c1b,inset 0 -2px 7px ${esc(col)}80`);
-          const disabled = page === 'keys' && layer === 'fn' && k.fnlayer_disable;
+          const disabled = page === 'keys' && !canEditKey(k, layer);
           const label = labelFor(k);
           const classes = ['key'];
           if (selected === k.key_index) classes.push('selected');
@@ -28,8 +28,8 @@ function keyboardMarkup({ profile: p, page, selected, layer, keys }) {
               class="${classes.join(' ')}"
               data-key="${k.key_index}"
               style="${style.join(';')}"
-              title="${esc(k.name)} · 索引 ${k.key_index}${disabled ? ' · Fn 层不可编辑' : ''}"
-              aria-label="${esc(k.name)}，按键索引 ${k.key_index}"
+              title="${esc(keyDescription(k))} · 索引 ${k.key_index}${disabled ? ' · 不可编辑' : ''}"
+              aria-label="${esc(keyDescription(k))}，按键索引 ${k.key_index}"
             >
               ${esc(label)}
             </button>

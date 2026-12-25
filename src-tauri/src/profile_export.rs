@@ -2,8 +2,8 @@
 //! The renderer supplies only a suggested name and content, never a path.
 
 #[tauri::command]
-pub async fn export_profile(
-    window: tauri::WebviewWindow,
+pub async fn export_profile<R: tauri::Runtime>(
+    window: tauri::WebviewWindow<R>,
     name: String,
     contents: String,
 ) -> Result<Option<String>, String> {

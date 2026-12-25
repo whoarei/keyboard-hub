@@ -37,14 +37,36 @@ export function labelFor(k) {
   };
   return names[t.toLowerCase()] || t.toUpperCase();
 }
+// Keep short legends on the keycaps. Reviews and controls need unambiguous
+// names for main/numpad keys and left/right modifiers.
+export function keyDescription(key) {
+  const label = labelFor(key);
+  const code = key.code;
+  if (code >= 0x54 && code <= 0x63) return '小键盘 ' + label;
+  if ((code >= 0x1e && code <= 0x28) || code === 0x2d) return '主键区 ' + label;
+  if (code >= 0xe0 && code <= 0xe7) return (code < 0xe4 ? '左 ' : '右 ') + label;
+  return label;
+}
+
+export function canEditKey(key, layer) {
+  return !!key && key.key_index !== 96 && (layer === 'top' || (layer === 'fn' && !key.fnlayer_disable));
+}
+
+export const isKeyboardTarget = (key) => Number.isInteger(key.code) && key.code >= 4 && key.code <= 164;
+export function keyboardTarget(keys, value) {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
+  const usage = Number(value);
+  return keys.find((key) => isKeyboardTarget(key) && key.code === usage) ?? null;
+}
+
 export function keymapDraft(profile, keys) {
   const items = [],
     errors = [];
   const layout = new Map(keys.map((k) => [String(k.key_index), k]));
   for (const [id, m] of Object.entries(profile.mapping.top)) {
     const k = layout.get(id),
-      label = k ? labelFor(k) : `索引 ${id}`;
-    if (!k || k.key_index === 96) {
+      label = k ? keyDescription(k) : `索引 ${id}`;
+    if (!canEditKey(k, 'top')) {
       errors.push(`${label}：该物理按键尚不支持同步`);
       continue;
     }
@@ -53,17 +75,12 @@ export function keymapDraft(profile, keys) {
       errors.push(`${label}：${m.type || '未知类型'}尚不支持设备同步`);
       continue;
     }
-    const usage = typeof m.value === 'string' && /^\d+$/.test(m.value) ? Number(m.value) : NaN;
-    if (!Number.isInteger(usage) || usage < 4 || usage > 164) {
-      errors.push(`${label}：请选择支持的普通键盘目标（修饰键和 Fn 尚不支持）`);
-      continue;
-    }
-    const target = keys.find((v) => v.code === usage);
+    const target = keyboardTarget(keys, m.value);
     if (!target) {
-      errors.push(`${label}：目标按键不在当前布局中`);
+      errors.push(`${label}：请选择当前布局中的普通键盘目标（修饰键和 Fn 尚不支持）`);
       continue;
     }
-    items.push({ keyIndex: k.key_index, usage, label, target: labelFor(target) });
+    items.push({ keyIndex: k.key_index, usage: target.code, label, target: keyDescription(target) });
   }
   items.sort((a, b) => a.keyIndex - b.keyIndex);
   return { items, errors };

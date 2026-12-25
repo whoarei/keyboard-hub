@@ -1,5 +1,15 @@
 import { $, esc, header, safeNote, toast } from '../components/common.js';
 import { newProfile, uid, validateImportedProfile } from '../stores/profiles.js';
+function exportContents(profile) {
+  return JSON.stringify({ format: 'keystudio-profile', version: 1, profile }, null, 2);
+}
+function currentExport(w) {
+  return (
+    w.exportNotice &&
+    w.profile.id === w.exportNotice.id &&
+    exportContents(w.profile) === w.exportNotice.contents
+  );
+}
 export function render(w) {
   const { state } = w;
   const p = w.profile;
@@ -68,7 +78,7 @@ export function render(w) {
 }
 
 export function bind(w) {
-  $('#profile-export-result').textContent = w.profileExportStatus;
+  $('#profile-export-result').textContent = currentExport(w) ? w.exportNotice.message : '';
   const { state } = w;
   document.querySelectorAll('[data-profile]').forEach((el) =>
     el.addEventListener('click', () => {
@@ -128,31 +138,34 @@ export function bind(w) {
   });
   $('#export-profile')?.addEventListener('click', async () => {
     if (w.profileExporting) return;
-    const profile = w.profile,
-      contents = JSON.stringify({ format: 'keystudio-profile', version: 1, profile }, null, 2);
+    const { id, name } = w.profile;
+    const contents = exportContents(w.profile);
+    const notice = { id, contents, message: '' };
+    w.exportNotice = notice;
     if (!window.__TAURI__?.core?.invoke) {
       const blob = new Blob([contents], { type: 'application/json' }),
         url = URL.createObjectURL(blob),
         a = document.createElement('a');
       a.href = url;
-      a.download = `${profile.name.replace(/[\\/:*?"<>|]/g, '_')}.json`;
+      a.download = `${name.replace(/[\\/:*?"<>|]/g, '_')}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      w.profileExportStatus = '已请求下载，请在浏览器下载列表中查看。';
+      notice.message = '已请求下载，请在浏览器下载列表中查看。';
       w.render();
-      toast(w.profileExportStatus);
+      toast(notice.message);
       return;
     }
     w.profileExporting = true;
-    w.profileExportStatus = '请选择方案文件的保存位置。';
+    notice.message = '请选择方案文件的保存位置。';
     w.render();
     try {
-      const path = await window.__TAURI__.core.invoke('export_profile', { name: profile.name, contents });
-      w.profileExportStatus = path ? `方案已保存至：${path}` : '已取消导出。';
-      toast(path ? '方案已导出，保存位置见下方。' : '已取消导出');
+      const path = await window.__TAURI__.core.invoke('export_profile', { name, contents });
+      notice.message = path ? `方案已保存至：${path}` : '已取消导出。';
+      if (currentExport(w)) toast(path ? '方案已导出，保存位置见下方。' : '已取消导出');
+      else if (path) toast(`已导出“${name}”的先前版本。当前方案未导出。`);
     } catch (err) {
-      w.profileExportStatus = `导出失败：${String(err)}`;
-      toast(w.profileExportStatus);
+      notice.message = `导出失败：${String(err)}`;
+      toast(currentExport(w) ? notice.message : `先前方案“${name}”导出失败`);
     } finally {
       w.profileExporting = false;
       w.render();

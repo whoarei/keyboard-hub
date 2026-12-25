@@ -1,25 +1,29 @@
 //! A write owns the shutdown guard until the blocking worker has really stopped.
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{
+    atomic::{AtomicU8, Ordering},
+    Arc,
+};
 
 const IDLE: u8 = 0;
 const WRITING: u8 = 1;
 const CLOSING: u8 = 2;
 
+#[derive(Clone)]
 pub struct Gate {
-    state: AtomicU8,
+    state: Arc<AtomicU8>,
 }
-pub struct WriteGuard<'a>(&'a Gate);
+pub struct WriteGuard(Gate);
 impl Gate {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
-            state: AtomicU8::new(IDLE),
+            state: Arc::new(AtomicU8::new(IDLE)),
         }
     }
-    pub fn begin(&self) -> Option<WriteGuard<'_>> {
+    pub fn begin(&self) -> Option<WriteGuard> {
         self.state
             .compare_exchange(IDLE, WRITING, Ordering::AcqRel, Ordering::Acquire)
             .ok()
-            .map(|_| WriteGuard(self))
+            .map(|_| WriteGuard(self.clone()))
     }
     pub fn close(&self) -> bool {
         matches!(
@@ -29,7 +33,7 @@ impl Gate {
         )
     }
 }
-impl Drop for WriteGuard<'_> {
+impl Drop for WriteGuard {
     fn drop(&mut self) {
         self.0.state.store(IDLE, Ordering::Release);
     }

@@ -1,6 +1,6 @@
 import { $, esc, icon, header, toast } from '../components/common.js';
 import { previewMarkup } from '../components/keyboard.js';
-import { labelFor } from '../domain/keymap.js';
+import { keyDescription } from '../domain/keymap.js';
 import { effects, allEffects, lightModeLabel, lightLevel, allowedDirections } from '../domain/lighting.js';
 function directionOptions(light) {
   const valid = allowedDirections(light.effect),
@@ -100,7 +100,7 @@ export function render(w) {
         </div>
         <div class="field">
           <label for="color">
-            ${p.light.effect === '逐键自定义' ? `选中按键 · ${esc(labelFor(k))}` : '灯光颜色'}
+            ${p.light.effect === '逐键自定义' ? `选中按键 · ${esc(keyDescription(k))}` : '灯光颜色'}
           </label>
           <div class="color-line">
             <div class="color-well">

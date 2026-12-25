@@ -1,3 +1,4 @@
+const { version } = require('../package.json');
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -14,18 +15,21 @@ const root = path.resolve(__dirname, '..', 'src');
     const page = await browser.newPage({ viewport: { width: 1440, height: 920 } });
     const errors = [];
     page.on('pageerror', (error) => errors.push(String(error)));
-    await page.addInitScript((mode) => {
-      if (mode === 'browser') return;
-      window.__TAURI__ = {
-        core: { invoke: async () => ({ connected: false }) },
-        app: {
-          getVersion: async () => {
-            if (mode === 'error') throw new Error('version unavailable');
-            return '0.1.1';
+    await page.addInitScript(
+      ({ mode, version }) => {
+        if (mode === 'browser') return;
+        window.__TAURI__ = {
+          core: { invoke: async () => ({ connected: false }) },
+          app: {
+            getVersion: async () => {
+              if (mode === 'error') throw new Error('version unavailable');
+              return mode === 'malformed' ? 'dev' : version;
+            },
           },
-        },
-      };
-    }, mode);
+        };
+      },
+      { mode, version },
+    );
     await page.route('http://keystudio.test/**', async (route) => {
       const url = new URL(route.request().url());
       const target = path.resolve(root, '.' + (url.pathname === '/' ? '/index.html' : url.pathname));
@@ -51,8 +55,9 @@ const root = path.resolve(__dirname, '..', 'src');
   }
   try {
     for (const [mode, expected] of [
-      ['desktop', 'v0.1.1'],
+      ['desktop', 'v' + version],
       ['error', '版本未知'],
+      ['malformed', '版本未知'],
       ['browser', '浏览器预览'],
     ]) {
       const { page, errors } = await open(mode);

@@ -1,4 +1,4 @@
-//! Offline translation of macro events to the GK600FS driver's event bytes.
+//! Pure event encoding used by macro_plan::prepare before hardware writes.
 //!
 //! This module performs no device I/O. Event directions are reconstructed
 //! from the original raw-input and macro-building code, not hardware-verified.
@@ -72,8 +72,8 @@ pub fn encode_fresh_macro_binding(
 }
 
 /// Encode one list of events (not a whole macro table). Per the original driver,
-/// insert a delay event of value 10 between adjacent non-delay events. This is
-/// intentionally not called by an exposed command or a device write path.
+/// insert a delay event of value 10 between adjacent non-delay events.
+/// Explicit delay events, including zero, are preserved by the encoder.
 pub fn encode_events(events: &[MacroEvent]) -> Result<Vec<[u8; 4]>, MacroEncodeError> {
     let mut out = Vec::new();
     let mut previous_was_action = false;
@@ -112,7 +112,7 @@ pub fn encode_events(events: &[MacroEvent]) -> Result<Vec<[u8; 4]>, MacroEncodeE
 
 /// Convert common browser physical key codes or simple names to USB keyboard
 /// usages. Layout-dependent characters and browser names not listed here are
-/// rejected, rather than guessed. This translates local drafts offline only.
+/// rejected during preparation before a device write.
 pub fn keyboard_usage(name: &str) -> Option<u8> {
     let name = name.trim();
     let bytes = name.as_bytes();
@@ -137,7 +137,11 @@ pub fn keyboard_usage(name: &str) -> Option<u8> {
             return Some(0x27);
         }
     }
-    if let Some(number) = name.strip_prefix('F').and_then(|s| s.parse::<u8>().ok()) {
+    if let Some(number) = name
+        .strip_prefix('F')
+        .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+        .and_then(|s| s.parse::<u8>().ok())
+    {
         if (1..=12).contains(&number) {
             return Some(0x3a + number - 1);
         }
@@ -316,6 +320,26 @@ mod tests {
         assert_eq!(&frames[8].report[45..49], &[0, 0, 5, 0xb0]);
     }
     #[test]
+    fn explicit_zero_delay_does_not_gain_a_default_delay() {
+        let encoded = encode_events(&[
+            MacroEvent::Key {
+                usage: 4,
+                pressed: true,
+            },
+            MacroEvent::Delay(0),
+            MacroEvent::Key {
+                usage: 4,
+                pressed: false,
+            },
+        ])
+        .unwrap();
+        assert_eq!(
+            encoded,
+            vec![[0, 0, 4, 0xb0], [0, 0, 0, 0x50], [0, 0, 4, 0x30]]
+        );
+    }
+
+    #[test]
     fn browser_codes_translate_only_known_physical_keys() {
         assert_eq!(keyboard_usage("KeyA"), Some(4));
         assert_eq!(keyboard_usage("a"), Some(4));
@@ -323,6 +347,18 @@ mod tests {
         assert_eq!(keyboard_usage("Numpad1"), Some(0x59));
         assert_eq!(keyboard_usage("ControlRight"), Some(0xe4));
         assert_eq!(keyboard_usage("F12"), Some(0x45));
+        for (name, usage) in [
+            ("0", 0x27),
+            ("9", 0x26),
+            ("Digit1", 0x1e),
+            ("F13", 0x68),
+            ("F24", 0x73),
+        ] {
+            assert_eq!(keyboard_usage(name), Some(usage));
+        }
+        assert_eq!(keyboard_usage("F25"), None);
+        assert_eq!(keyboard_usage("F+1"), None);
+        assert_eq!(keyboard_usage("F01"), Some(0x3a));
         assert_eq!(keyboard_usage("Fn"), None);
         assert_eq!(keyboard_usage("中文"), None);
     }

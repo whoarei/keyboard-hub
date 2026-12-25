@@ -1,0 +1,15 @@
+{
+  "frontend": { "lines": 95, "branches": 86, "functions": 93 },
+  "node": { "lines": 75, "branches": 60 },
+  "python": { "lines": 92, "branches": 80 },
+  "rust": { "lines": 73 },
+  "critical": {
+    "src-tauri/src/backend.rs": 90,
+    "src-tauri/src/commands.rs": 90,
+    "src-tauri/src/session.rs": 95,
+    "src-tauri/src/macro_plan.rs": 95,
+    "src-tauri/src/macro_sync.rs": 95,
+    "src/services/device.js": 90,
+    "src/stores/sync.js": 93
+  }
+}

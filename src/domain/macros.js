@@ -1,4 +1,4 @@
-import { labelFor } from './keymap.js';
+import { keyDescription, keyboardTarget, canEditKey } from './keymap.js';
 import { MAX_MACRO_EVENTS } from './recorder.js';
 export const MAX_MACROS = 100;
 // Preview only: these are the keyboard names understood by the offline codec.
@@ -155,14 +155,17 @@ export function macroPreviewDraft(p, keys) {
   for (const layerName of ['top', 'fn'])
     for (const [id, m] of Object.entries(p.mapping?.[layerName] || {})) {
       const k = keys.find((x) => String(x.key_index) === id),
-        label = k ? labelFor(k) : `索引 ${id}`;
-      if (!k || k.key_index === 96)
-        errors.push(`${layerName === 'top' ? '基础层' : 'Fn 层'} ${label} 不能用于此预览。`);
+        label = k ? keyDescription(k) : `索引 ${id}`;
+      // Inert Fn drafts do not enter either wire table. Macro references
+      // still require validation because the device slots may be replaced.
+      if (layerName === 'fn' && m?.type !== '宏定义') continue;
+      if (layerName === 'top' && !canEditKey(k, layerName)) errors.push(`基础层 ${label} 不能用于此预览。`);
       if (m?.type === '宏定义') {
         const index = byId.get(m.value);
         if (index === undefined)
           errors.push(`${layerName === 'top' ? '基础层' : 'Fn 层'} ${label} 引用了不存在的宏。`);
-        if (layerName === 'fn' && k?.fnlayer_disable) errors.push(`Fn 层 ${label} 在原配置中不可编辑。`);
+        if (layerName === 'fn' && !canEditKey(k, layerName))
+          errors.push(`Fn 层 ${label} 在原配置中不可编辑。请在按键映射页选中该键，清除旧绑定。`);
         bindings.push({
           layer: layerName,
           label,
@@ -174,9 +177,15 @@ export function macroPreviewDraft(p, keys) {
       } else if (layerName === 'top' && m?.type !== '默认功能' && m?.type !== '键盘按键')
         errors.push(`基础层 ${label} 的“${m?.type || '未知功能'}”尚不能纳入写入预览。`);
       else if (layerName === 'top' && m?.type === '键盘按键') {
-        const target = keys.find((x) => String(x.code) === m.value && x.code >= 4 && x.code <= 164);
+        const target = keyboardTarget(keys, m.value);
         if (!target) errors.push(`基础层 ${label} 的目标按键无效。`);
-        else otherTop.push({ label, target: labelFor(target), keyIndex: k?.key_index, usage: target.code });
+        else
+          otherTop.push({
+            label,
+            target: keyDescription(target),
+            keyIndex: k?.key_index,
+            usage: target.code,
+          });
       }
     }
   if (p.macros.length && !bindings.some((b) => b.layer === 'top' && b.index !== undefined))

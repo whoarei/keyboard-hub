@@ -1,16 +1,46 @@
-const { spawn } = require('child_process');
-const path = require('path');
-const server = spawn(process.execPath, [path.join(__dirname, 'dev-server.cjs')], {stdio: ['ignore', 'pipe', 'inherit']});
-let cargo, started = false;
-server.stdout.on('data', chunk => {
-  process.stdout.write(chunk);
-  if (!started && chunk.toString().includes('Preview:')) {
-    started = true;
-    cargo = spawn(process.platform === 'win32' ? 'cargo.exe' : 'cargo', ['run', '--manifest-path', 'src-tauri/Cargo.toml'], {stdio: 'inherit'});
-    cargo.on('error', error => { console.error(error.message); server.kill(); process.exitCode = 1; });
-    cargo.on('exit', code => { server.kill(); process.exitCode = code ?? 1; });
-  }
-});
-server.on('error', error => { console.error(error.message); process.exitCode = 1; });
-server.on('exit', code => { if (!started) { console.error('预览服务器无法启动，未启动桌面程序。'); process.exitCode = code || 1; } });
-process.on('SIGINT', () => { if (cargo) cargo.kill(); server.kill(); });
+const path = require('node:path');
+
+// Launch the desktop client only once the local preview server is listening.
+function startDesktop(spawn, host = process, log = console) {
+  const server = spawn(host.execPath, [path.join(__dirname, 'dev-server.cjs')], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let cargo,
+    ready = '';
+  const fail = (error) => {
+    log.error(error.message);
+    host.exitCode = 1;
+  };
+  server.stdout.on('data', (chunk) => {
+    host.stdout.write(chunk);
+    if (cargo) return;
+    ready += chunk.toString();
+    if (!ready.includes('Preview:')) return;
+    cargo = spawn(
+      host.platform === 'win32' ? 'cargo.exe' : 'cargo',
+      ['run', '--manifest-path', 'src-tauri/Cargo.toml'],
+      { stdio: 'inherit' },
+    );
+    cargo.on('error', (error) => {
+      fail(error);
+      server.kill();
+    });
+    cargo.on('exit', (code) => {
+      server.kill();
+      host.exitCode = code ?? 1;
+    });
+  });
+  server.on('error', fail);
+  server.on('exit', (code) => {
+    if (!cargo) {
+      log.error('预览服务器无法启动，未启动桌面程序。');
+      host.exitCode = code || 1;
+    }
+  });
+  host.on('SIGINT', () => {
+    if (cargo) cargo.kill();
+    server.kill();
+  });
+}
+module.exports = { startDesktop };
+if (require.main === module) startDesktop(require('node:child_process').spawn);

@@ -2,28 +2,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('fs'),
   path = require('path'),
   assert = require('assert');
-const modes = [
-  ['关闭背光', 'off'],
-  ['静态恒亮', 'static'],
-  ['单点亮', 'single_on'],
-  ['单熄灭', 'single_off'],
-  ['繁星点点', 'stars'],
-  ['漫天飞雪', 'snowfall'],
-  ['百花争艳', 'blossoms'],
-  ['动态呼吸', 'breathing'],
-  ['光谱循环', 'spectrum'],
-  ['彩泉涌动', 'fountain'],
-  ['多彩纵横', 'rainbow_lines'],
-  ['随波逐流', 'wave'],
-  ['峰回路转', 'winding'],
-  ['一触即发', 'trigger'],
-  ['一石二鸟', 'double_effect'],
-  ['涟漪扩散', 'ripple'],
-  ['川流不息', 'flowing'],
-  ['重峦叠嶂', 'mountains'],
-  ['斜风细雨', 'drizzle'],
-  ['来回穿梭', 'shuttle'],
-];
+const modes = require('../tests/lighting-modes.json');
 (async () => {
   const browser = await chromium.launch({
     headless: true,

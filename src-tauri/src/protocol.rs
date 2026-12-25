@@ -1,10 +1,7 @@
-//! Offline frame construction for the GK600FS driver analyzed in the repository.
-//!
-//! This module does not open a HID device or send reports. The original binary's
-//! packet shapes have only been statically analyzed: status behavior, semantic
-//! mapping and hardware compatibility are NOT verified. These functions are for
-//! inspection/tests, not a device-writing API. Offsets below refer to the 64-byte
-//! vendor payload; Windows HID adds the leading report-ID byte (`00`).
+//! Frame construction for Keyboard Hub. Macro preparation uses both macro
+//! and Top frames. Only the transaction layer opens a device or sends data.
+//! Offsets here refer to the 64-byte payload after the Windows report ID.
+//! See the protocol notes for the scope of the observed examples.
 
 use std::fmt;
 
@@ -93,8 +90,7 @@ fn verify_indices<T>(values: &[(u8, T)]) -> Result<(), EncodeError> {
 
 /// Raw 4-byte records; the meaning of many record values is still unknown.
 /// Index 1..123 refers to the shipped layout's `key_index`, not HID usage.
-/// Top/Fn labels match the original UI, but their association with layer 0/1
-/// still requires verification against the specific physical keyboard.
+/// The app writes Top only. The Fn selector is restricted to offline tests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
     Zero,

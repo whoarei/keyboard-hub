@@ -252,6 +252,65 @@ mod tests {
         }
     }
     #[test]
+    fn playback_mode_and_count_reach_the_final_f12_record() {
+        for (mode, count, expected) in [
+            (Playback::Once, 1, [6, 0, 0, 0]),
+            (Playback::Count, 1, [6, 0, 1, 1]),
+            (Playback::Count, 3, [6, 0, 1, 3]),
+            (Playback::Count, 255, [6, 0, 1, 255]),
+            (Playback::Toggle, 5, [6, 0, 2, 0]),
+        ] {
+            let mut p = sample();
+            p.macros[0].repeat = Repeat { mode, count };
+            let result = prepare(&p).unwrap();
+            assert_eq!(&result.top_frames[2].report[53..57], &expected);
+        }
+    }
+
+    #[test]
+    fn mouse_pairs_and_explicit_delays_survive_plan_translation() {
+        use DraftEvent::*;
+        for (button, usage) in [("左键", 1), ("中键", 4), ("右键", 2)] {
+            let mut p = sample();
+            p.macros[0].events = vec![
+                MouseDown(button.into()),
+                Delay(0x0123),
+                MouseUp(button.into()),
+            ];
+            let result = prepare(&p).unwrap();
+            let bytes = &result.macro_frames[8].report;
+            assert_eq!(
+                &bytes[25..37],
+                &[0, 0, usage, 0x90, 0x23, 1, 0, 0x50, 0, 0, usage, 0x10]
+            );
+        }
+        for events in [
+            vec![],
+            (0..1001).map(|_| Delay(0)).collect(),
+            vec![MouseDown("其他".into())],
+            vec![MouseDown("左键".into()), MouseDown("左键".into())],
+            vec![MouseUp("右键".into())],
+        ] {
+            let mut p = sample();
+            p.macros[0].events = events;
+            assert!(prepare(&p).is_err());
+        }
+        let mut p = sample();
+
+        p.macros = (0..101)
+            .map(|i| MacroDraft {
+                id: i.to_string(),
+                events: vec![Delay(0)],
+                repeat: Repeat {
+                    mode: Playback::Once,
+                    count: 1,
+                },
+            })
+            .collect();
+        assert!(prepare(&p).unwrap_err().contains("100"));
+    }
+
+    #[test]
     fn captured_macro_and_f12_binding_are_prepared_from_one_snapshot() {
         let plan = prepare(&sample()).unwrap();
         let bytes: Vec<_> = plan.macro_frames[2..plan.macro_frames.len() - 1]

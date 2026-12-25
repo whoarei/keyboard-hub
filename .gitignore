@@ -37,6 +37,12 @@
 !/tools/generate_app_icon.py
 !/tools/inspect_macro_trace.py
 !/tools/test_inspect_macro_trace.py
+!/tools/check_release.py
+!/tools/test_check_release.py
+!/tools/test_cli.py
+/coverage/
+/.venv/
+/.coverage
 /tools/keymap-screenshot.cjs
 /device_info_tmp.cs
 /trace_*.py

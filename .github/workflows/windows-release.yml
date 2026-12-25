@@ -27,12 +27,16 @@ jobs:
           node-version: '22'
           cache: npm
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: Select the stable Rust toolchain
         shell: pwsh
         run: |
           rustup toolchain install stable --profile minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustup component add rustfmt --toolchain stable
+          rustup component add rustfmt clippy llvm-tools-preview --toolchain stable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup default stable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -47,23 +51,10 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          $cargoManifest = Get-Content src-tauri/Cargo.toml -Raw
-          if ($cargoManifest -notmatch '(?m)^version\s*=\s*"([^"]+)"\s*$') {
-            throw 'Cannot read the application version from Cargo.toml.'
-          }
-          $cargoVersion = $Matches[1]
-          if ($packageVersion -ne $tauriVersion -or $packageVersion -ne $cargoVersion) {
-            throw "Version mismatch: package.json=$packageVersion, tauri.conf.json=$tauriVersion, Cargo.toml=$cargoVersion"
-          }
           if ($env:REF_TYPE -eq 'tag') {
-            if ($env:REF_NAME -notmatch '^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
-              throw 'Release tags must use vMAJOR.MINOR.PATCH, optionally followed by a prerelease suffix.'
-            }
-            if ($env:REF_NAME.Substring(1) -cne $packageVersion) {
-              throw "Tag $env:REF_NAME does not match the application version $packageVersion."
-            }
+            python -B tools/check_release.py --tag $env:REF_NAME
+          } else {
+            python -B tools/check_release.py
           }
 
       - name: Check frontend JavaScript syntax
@@ -86,14 +77,27 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 
-      - name: Run isolated UI tests
-        run: npm test
+      - name: Check generated protocol document
+        run: npm run docs:check
 
-      - name: Test offline trace analysis
-        run: python -B -m unittest discover -s tools -p "test_inspect_macro_trace.py"
+      - name: Install Python test dependencies
+        run: python -m pip install --only-binary=:all: -r requirements-test.txt
 
-      - name: Run offline-safe Rust tests
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Check Rust code
+        run: cargo clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+
+      - name: Run Rust, UI and tool tests with coverage gates
+        run: npm run coverage
+
+      - name: Upload test coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyboard-hub-coverage
+          path: |
+            coverage/summary.md
+            coverage/coverage.json
+          if-no-files-found: warn
 
       - name: Build standalone application
         run: cargo build --locked --release --features custom-protocol --manifest-path src-tauri/Cargo.toml
@@ -101,6 +105,11 @@ jobs:
       - name: Stage executable, protocol document and checksums
         shell: pwsh
         run: |
+          $expected = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          $binary = Get-Item -LiteralPath src-tauri/target/release/gk-studio.exe
+          if ($binary.VersionInfo.ProductVersion -cne $expected -or $binary.VersionInfo.ProductName -cne 'Keyboard Hub') {
+            throw "Unexpected application metadata in $($binary.Name), expected Keyboard Hub $expected"
+          }
           New-Item -ItemType Directory -Path release | Out-Null
           Copy-Item src-tauri/target/release/gk-studio.exe release/Keyboard-Hub-windows-x64.exe
           Copy-Item -LiteralPath 'GK600FS_USB通信协议.html' -Destination 'release/GK600FS-USB-Protocol.html'

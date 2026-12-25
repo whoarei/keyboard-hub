@@ -81,6 +81,46 @@ class TraceAnalysisTests(unittest.TestCase):
         self.assertEqual(out['timeline'][1]['event'], 'data_block')
         self.assertEqual(out['timeline'][1]['group'], 'lighting')
 
+    def test_reused_handle_does_not_leak_across_interfaces(self):
+        events = [
+            request('h', report(0x19)),
+            {'event': 'open', 'handle': 'h', 'interface': 'MI_01'},
+            request('h', report(0x19)),
+            {'event': 'open', 'handle': 'h', 'interface': 'MI_02'},
+            request('h', report(0x18)),
+            {'event': 'close', 'handle': 'h'},
+            request('h', report(0x15, 1)),
+            {'event': 'open', 'handle': 'h', 'interface': 'MI_01'},
+            request('h', report(0x19)),
+        ]
+        result = mod.analyze(events)
+        self.assertEqual([r['command'] for r in result['timeline']], ['04 18'])
+        self.assertEqual(result['macro_command_count'], 0)
+
+    def test_reopen_resets_unfinished_blocks_and_wrapper_selection(self):
+        opened = {'event': 'open', 'handle': 'h', 'interface': 'MI_02'}
+        events = [opened, request('h', report(0x15, 2)), request('h', bytearray(65)),
+                  opened, {'event': 'request', 'api': 'HidD_SetFeature',
+                           'handle': 'h', 'data': report(0x19).hex()}]
+        result = mod.analyze(events)
+        self.assertEqual(result['macro_command_count'], 2)
+        self.assertEqual(result['timeline'][-1]['command'], '04 19')
+        self.assertEqual(result['incomplete_data'][0]['remaining'], 1)
+
+    def test_explicit_handle_expires_and_old_reply_is_not_reused(self):
+        reply = report(0x19)
+        reply[4] = 1
+        events = [request('h', report(0x19)),
+                  {'event': 'request', 'handle': 'h', 'api': 'DeviceIoControl',
+                   'code': mod.GET_FEATURE, 'data': report(0x19).hex()},
+                  {'event': 'result', 'handle': 'h', 'api': 'CloseHandle', 'ok': 1},
+                  request('h', report(0x19)),
+                  {'event': 'open', 'handle': 'h', 'interface': 'MI_02'},
+                  {'event': 'result', 'handle': 'h', 'api': 'GetOverlappedResult',
+                   'code': mod.GET_FEATURE, 'data': reply.hex(), 'ok': 1}]
+        result = mod.analyze(events, ['h'])
+        self.assertEqual([r['event'] for r in result['timeline']], ['command'])
+
     def test_mixed_set_wrapper_and_ioctl_get(self):
         cmd = report(0x19)
         ack = report(0x19)

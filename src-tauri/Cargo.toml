@@ -1,6 +1,6 @@
 [package]
 name = "gk-studio"
-version = "0.1.1"
+version = "0.1.2"
 description = "GK600FS keyboard configuration companion"
 authors = ["Keyboard Hub"]
 edition = "2021"
@@ -21,3 +21,7 @@ serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(windows)'.dependencies]
 tauri-plugin-single-instance = "2.5.5"
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+serde_json = "1"

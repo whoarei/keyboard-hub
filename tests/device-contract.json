@@ -1,0 +1,127 @@
+{
+  "status": {
+    "connected": true,
+    "connection_id": 1,
+    "vendor_id": "05AC",
+    "product_id": "024F",
+    "manufacturer": "SOAI",
+    "product": "Gaming Keyboard",
+    "version": "0117",
+    "interface": "MI_02",
+    "usage_page": 65299,
+    "usage": 1,
+    "feature_report_length": 65,
+    "message": "已识别配置接口"
+  },
+  "lighting": {
+    "cmd": "apply_lighting",
+    "args": {
+      "connectionId": 1,
+      "request": {
+        "mode": "static",
+        "brightness": 11,
+        "speed": 8,
+        "red": 181,
+        "green": 232,
+        "blue": 130,
+        "randomColor": true,
+        "direction": 0
+      }
+    },
+    "result": {
+      "applied": true,
+      "readback_verified": false,
+      "message": "键盘已应答灯效设置并校验数据；尚未验证设备读回"
+    }
+  },
+  "keys": {
+    "cmd": "replace_top_keymap",
+    "args": {
+      "connectionId": 1,
+      "request": {
+        "mappings": [
+          {
+            "keyIndex": 12,
+            "usage": 4
+          }
+        ]
+      }
+    },
+    "result": {
+      "applied": true,
+      "readback_verified": false,
+      "message": "Top 层已整体替换，设备应答和校验通过；未读回验证"
+    }
+  },
+  "macro": {
+    "cmd": "sync_macros",
+    "args": {
+      "connectionId": 1,
+      "request": {
+        "clearMacroTable": false,
+        "macros": [
+          {
+            "id": "m",
+            "events": [
+              {
+                "type": "按下",
+                "value": "KeyA"
+              },
+              {
+                "type": "释放",
+                "value": "KeyA"
+              }
+            ],
+            "repeat": {
+              "mode": "count",
+              "count": 3
+            }
+          }
+        ],
+        "bindings": [
+          {
+            "keyIndex": 13,
+            "macroId": "m"
+          }
+        ],
+        "mappings": [
+          {
+            "keyIndex": 12,
+            "usage": 4
+          }
+        ]
+      }
+    },
+    "result": {
+      "applied": true,
+      "readback_verified": false,
+      "message": "宏表和基础层命令已获设备确认；未读回验证"
+    }
+  },
+  "clear": {
+    "cmd": "sync_macros",
+    "args": {
+      "connectionId": 1,
+      "request": {
+        "clearMacroTable": true,
+        "macros": [],
+        "bindings": [],
+        "mappings": [
+          {
+            "keyIndex": 12,
+            "usage": 4
+          }
+        ]
+      }
+    },
+    "result": {
+      "applied": true,
+      "readback_verified": false,
+      "message": "宏表和基础层命令已获设备确认；未读回验证"
+    }
+  },
+  "staleError": {
+    "stage": "not_sent",
+    "message": "键盘连接已变化，请重新检测并检查写入范围"
+  }
+}

@@ -1,10 +1,12 @@
-use super::device;
+use super::{backend::Backend, device};
 
 fn send_lighting(request: super::LightingRequest) -> Result<super::SyncResult, super::SyncError> {
-    let id = device::find_keyboard()
+    let keyboard = device::native();
+    let id = keyboard
+        .status()
         .connection_id
         .ok_or_else(|| super::SyncError::not_sent("设备不可用"))?;
-    device::write(
+    keyboard.write(
         id,
         crate::commands::Operation::Lighting(request),
         std::time::Instant::now() + std::time::Duration::from_secs(4),
@@ -74,7 +76,7 @@ fn brightness_baseline_roundtrip() {
 #[test]
 #[ignore = "requires a connected GK600FS and OS access to HID metadata"]
 fn connected_gk600fs_has_matching_configuration_interface() {
-    let status = device::find_keyboard();
+    let status = device::native().status();
     eprintln!("HID metadata: {status:#?}");
     assert!(
         status.connected,

@@ -33,6 +33,7 @@ const root = path.resolve(__dirname, '..', 'src');
             close: async () => window.__windowCalls.push('close'),
             isMaximized: async () => window.__maximized,
           };
+          window.__mockWindow = windowApi;
           window.__TAURI__ = {
             window: { getCurrentWindow: () => windowApi },
             core: { invoke: async () => ({ connected: false }) },
@@ -99,6 +100,20 @@ const root = path.resolve(__dirname, '..', 'src');
       .getByText(/切换窗口大小失败/)
       .waitFor();
 
+    for (const [method, control, text] of [
+      ['minimize', '#window-minimize', '最小化失败'],
+      ['close', '#window-close', '关闭窗口失败'],
+      ['isMaximized', null, '读取窗口状态失败'],
+    ]) {
+      await page.evaluate((name) => {
+        window.__mockWindow[name] = async () => {
+          throw Error('injected failure');
+        };
+      }, method);
+      if (control) await page.click(control);
+      else await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      await page.locator('#toast').getByText(new RegExp(text)).waitFor();
+    }
     const before = await page.evaluate(() => ({
       bar: document.querySelector('.window-titlebar').getBoundingClientRect().top,
       side: document.querySelector('.sidebar').getBoundingClientRect().top,

@@ -2,7 +2,8 @@ use super::{ffi::*, DeviceHandle};
 use std::mem::{size_of, zeroed};
 use std::ptr::null;
 // The in-process Rust mutex alone cannot protect a transaction from another
-// Keystudio process. `Local\` makes this mutex shared across processes in
+// Keyboard Hub process. Keep the legacy mutex name for compatibility.
+// `Local\` makes this mutex shared across processes in
 // the current Windows logon session, without requiring global privileges.
 const DEVICE_MUTEX: &str = "Local\\Keystudio.GK600FS.05AC024F.Transaction.v1";
 

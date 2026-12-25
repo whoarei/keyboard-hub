@@ -3,12 +3,17 @@ use model::{
     DeviceStatus, FailureStage, LightingRequest, SyncError, SyncResult, TopKeymapRequest,
     TopMapping,
 };
+mod backend;
 mod commands;
+#[cfg(test)]
+mod contract_tests;
 #[cfg(windows)]
 mod device;
 mod macro_codec;
 mod protocol;
 mod session;
+#[cfg(test)]
+mod simulated;
 mod transport;
 
 mod keymap_recovery;
@@ -20,6 +25,20 @@ mod macro_transaction;
 mod macro_transport;
 mod profile_export;
 
+fn configure<R: tauri::Runtime>(
+    builder: tauri::Builder<R>,
+    driver: impl backend::Backend,
+) -> tauri::Builder<R> {
+    builder
+        .manage(commands::Service::new(driver))
+        .invoke_handler(tauri::generate_handler![
+            commands::get_device_status,
+            commands::apply_lighting,
+            commands::replace_top_keymap,
+            commands::sync_macros,
+            profile_export::export_profile
+        ])
+}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -32,21 +51,15 @@ pub fn run() {
             let _ = window.set_focus();
         }
     }));
-    builder
-        .on_window_event(|_window, event| {
+    configure(builder, device::native())
+        .on_window_event(|window, event| {
+            use tauri::Manager;
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if !commands::WRITES.close() {
+                if !window.state::<commands::Service>().gate.close() {
                     api.prevent_close();
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
-            commands::get_device_status,
-            commands::apply_lighting,
-            commands::replace_top_keymap,
-            commands::sync_macros,
-            profile_export::export_profile
-        ])
         .run(tauri::generate_context!())
         .expect("failed to start Keyboard Hub");
 }
@@ -55,11 +68,17 @@ pub fn run() {
 mod device {
     use super::{commands::Operation, DeviceStatus, SyncError, SyncResult};
     use std::time::Instant;
-    pub(super) fn write(_: u32, _: Operation, _: Instant) -> Result<SyncResult, SyncError> {
-        Err(SyncError::not_sent("当前平台不支持设备同步"))
+    struct Unsupported;
+    pub(super) fn native() -> impl crate::backend::Backend {
+        Unsupported
     }
-    pub fn find_keyboard() -> DeviceStatus {
-        DeviceStatus::unavailable("当前版本仅支持 Windows USB 设备枚举")
+    impl crate::backend::Backend for Unsupported {
+        fn write(&self, _: u32, _: Operation, _: Instant) -> Result<SyncResult, SyncError> {
+            Err(SyncError::not_sent("当前平台不支持设备同步"))
+        }
+        fn status(&self) -> DeviceStatus {
+            DeviceStatus::unavailable("当前版本仅支持 Windows USB 设备枚举")
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 import { $, esc, icon, header, toast, safeNote } from '../components/common.js';
 import { previewMarkup } from '../components/keyboard.js';
-import { labelFor } from '../domain/keymap.js';
+import { keyDescription, canEditKey, isKeyboardTarget } from '../domain/keymap.js';
 export function render(w) {
   const { keys, selected, layer } = w;
   const p = w.profile,
@@ -37,13 +37,23 @@ export function render(w) {
         </div>
         <div class="key-readout">
           <small>当前选中</small>
-          <strong>${esc(labelFor(k))}</strong>
+          <strong>${esc(keyDescription(k))}</strong>
           <span>
             KEY ${k.key_index} &nbsp; / &nbsp; HID 0x${k.code.toString(16).toUpperCase().padStart(2, '0')}
           </span>
         </div>
-        ${layer === 'fn' && k.fnlayer_disable
-          ? '<div class="soft-note warning">此按键在原软件中不可设置 Fn 层功能。</div>'
+        ${!canEditKey(k, layer)
+          ? /* HTML */ `
+              <div class="soft-note warning">
+                ${k.key_index === 96 ? 'Fn 键本身不可重映射。' : '此按键在原软件中不可设置 Fn 层功能。'}
+              </div>
+              ${Object.hasOwn(p.mapping[layer], selected)
+                ? /* HTML */ `
+                    <p class="sync-hint">旧草稿中有一项${esc(m.type)}。清除后，其他按键和宏仍会保留。</p>
+                    <button class="subtle-button" id="reset-mapping">清除旧绑定</button>
+                  `
+                : ''}
+            `
           : /* HTML */ `
               <div class="field">
                 <label for="mapping-type">功能类型</label>
@@ -78,8 +88,10 @@ function mappingValue(m, p, keys) {
           <option value="">请选择宏</option>
           ${p.macros
             .map(
-              (x) => /* HTML */ `
-                <option value="${esc(x.id)}" ${m.value === x.id ? 'selected' : ''}>${esc(x.name)}</option>
+              (x, index) => /* HTML */ `
+                <option value="${esc(x.id)}" ${m.value === x.id ? 'selected' : ''}>
+                  ${esc(x.name)}（槽 ${index}）
+                </option>
               `,
             )
             .join('')}
@@ -116,11 +128,11 @@ function mappingValue(m, p, keys) {
       <select id="mapping-value">
         <option value="">请选择</option>
         ${keys
-          .filter((k) => k.code >= 4 && k.code <= 164)
+          .filter(isKeyboardTarget)
           .map(
             (k) => /* HTML */ `
               <option value="${k.code}" ${String(m.value) === String(k.code) ? 'selected' : ''}>
-                ${esc(labelFor(k))} · 0x${k.code.toString(16).toUpperCase().padStart(2, '0')}
+                ${esc(keyDescription(k))} · 0x${k.code.toString(16).toUpperCase().padStart(2, '0')}
               </option>
             `,
           )
@@ -187,7 +199,13 @@ function keymapControls(w) {
                 ${draft.items
                   .map(
                     (x) => /* HTML */ `
-                      <li>${esc(x.label)} → ${esc(x.target)}</li>
+                      <li>
+                        ${esc(x.label)} → ${esc(x.target)}
+                        <small>
+                          （来源键 ${x.keyIndex}，目标 HID
+                          0x${x.usage.toString(16).toUpperCase().padStart(2, '0')}）
+                        </small>
+                      </li>
                     `,
                   )
                   .join('')}

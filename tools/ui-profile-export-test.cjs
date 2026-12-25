@@ -66,6 +66,25 @@ const fs = require('fs'),
   await page.evaluate(() => window.failExport(new Error('写入失败')));
   await page.waitForFunction(() => !document.querySelector('#export-profile').disabled);
   assert.match(await page.locator('#profile-export-result').textContent(), /导出失败.*写入失败/);
+  await page.click('#export-profile');
+  await page.evaluate(() => window.finishExport('D:/backup/A.json'));
+  await page.locator('#export-profile:enabled').waitFor();
+  await page.click('#duplicate-profile');
+  const status = () => page.textContent('#profile-export-result');
+  assert.equal(await status(), '');
+  await page.click('#export-profile');
+  await page.locator('[data-profile]').first().click();
+  await page.evaluate(() => window.finishExport('D:/backup/B.json'));
+  await page.locator('#export-profile:enabled').waitFor();
+  assert.equal(await status(), '');
+  await page.locator('[data-profile]').nth(1).click();
+  assert.match(await status(), /B\.json/);
+  await page.click('#export-profile');
+  page.once('dialog', (d) => d.accept('修改后的副本'));
+  await page.click('#rename-profile');
+  await page.evaluate(() => window.finishExport('D:/backup/old.json'));
+  await page.locator('#export-profile:enabled').waitFor();
+  assert.equal(await status(), '');
   await browser.close();
   console.log(
     'PASS: desktop save receives a snapshot, reports path, cancellation and errors; duplicate requests disabled',

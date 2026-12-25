@@ -2,8 +2,8 @@
 mod ffi;
 mod locking;
 mod transport;
-use super::{DeviceStatus, SyncError, SyncResult};
-use crate::commands::Operation;
+use super::DeviceStatus;
+use crate::backend::{Backend, Candidate, Device, Platform};
 use ffi::*;
 use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
@@ -12,27 +12,37 @@ use std::ptr::{null, null_mut};
 use std::time::Instant;
 use transport::HidTransport;
 
-type Keyboard = crate::session::Connection<OwnedHandle>;
-static CONNECTION: std::sync::Mutex<Keyboard> = std::sync::Mutex::new(Keyboard::new());
+struct Windows;
+pub(super) fn native() -> impl Backend {
+    Device::new(Windows)
+}
 
-pub(super) fn write(
-    connection_id: u32,
-    operation: Operation,
-    deadline: Instant,
-) -> Result<SyncResult, SyncError> {
-    let _session_lock = locking::acquire().map_err(SyncError::not_sent)?;
-    let mut keyboard = CONNECTION
-        .lock()
-        .map_err(|_| SyncError::not_sent("设备会话异常，请重启程序"))?;
-    refresh(&mut keyboard).map_err(|status| SyncError::not_sent(status.message))?;
-    let handle = keyboard
-        .reviewed_handle(connection_id)
-        .map_err(SyncError::not_sent)?;
-    let result = operation.execute(&mut HidTransport { handle, deadline }, deadline);
-    if result.is_err() {
-        keyboard.disconnect();
+impl Platform for Windows {
+    type Handle = OwnedHandle;
+    fn acquire(&self) -> Result<impl Sized, String> {
+        locking::acquire()
     }
-    result
+    fn scan(&self) -> Result<Vec<Candidate<Self::Handle>>, String> {
+        enumerate()
+    }
+    fn alive(&self, old: &Self::Handle) -> bool {
+        // Revalidate the retained handle rather than swapping it for a fresh probe.
+        unsafe {
+            let mut attr: Attributes = zeroed();
+            attr.size = size_of::<Attributes>() as u32;
+            HidD_GetAttributes(old.as_raw_handle(), &mut attr) != 0
+                && attr.vendor_id == VID
+                && attr.product_id == PID
+                && attr.version_number == 0x0117
+        }
+    }
+    fn transport<'a>(
+        &'a self,
+        handle: &'a Self::Handle,
+        deadline: Instant,
+    ) -> impl crate::transport::Transport + 'a {
+        HidTransport { handle, deadline }
+    }
 }
 
 struct DeviceList(Handle);
@@ -78,38 +88,7 @@ fn read_string(
     }
 }
 
-pub fn find_keyboard() -> DeviceStatus {
-    match CONNECTION.try_lock() {
-        Ok(mut keyboard) => refresh(&mut keyboard).unwrap_or_else(|e| *e),
-        Err(_) => DeviceStatus::unavailable("设备正在使用中，请稍后重试"),
-    }
-}
-
-fn refresh(keyboard: &mut Keyboard) -> Result<DeviceStatus, Box<DeviceStatus>> {
-    match open_keyboard() {
-        Ok((mut status, path, handle)) => {
-            let id = keyboard.observe(path, handle, |old| {
-                // Revalidate the retained handle, never send through the new probe.
-                unsafe {
-                    let mut attr: Attributes = zeroed();
-                    attr.size = size_of::<Attributes>() as u32;
-                    HidD_GetAttributes(old.as_raw_handle(), &mut attr) != 0
-                        && attr.vendor_id == VID
-                        && attr.product_id == PID
-                        && attr.version_number == 0x0117
-                }
-            });
-            status.connection_id = Some(id);
-            Ok(status)
-        }
-        Err(err) => {
-            keyboard.disconnect();
-            Err(err)
-        }
-    }
-}
-
-fn open_keyboard() -> Result<(DeviceStatus, String, OwnedHandle), Box<DeviceStatus>> {
+fn enumerate() -> Result<Vec<Candidate<OwnedHandle>>, String> {
     // The Windows APIs below inspect descriptors and strings only. No report is sent.
     unsafe {
         let mut guid: Guid = zeroed();
@@ -121,22 +100,18 @@ fn open_keyboard() -> Result<(DeviceStatus, String, OwnedHandle), Box<DeviceStat
             DIGCF_PRESENT | DIGCF_DEVICEINTERFACE,
         );
         if set == INVALID_HANDLE {
-            return Err(Box::new(DeviceStatus::unavailable(
-                "无法枚举 HID 设备，请检查系统权限",
-            )));
+            return Err("无法枚举 HID 设备，请检查系统权限".into());
         }
         let _list = DeviceList(set);
         let mut matched_but_inaccessible = false;
-        let mut candidate = None;
+        let mut candidates = Vec::new();
         for index in 0..4096u32 {
             let mut info: InterfaceData = zeroed();
             info.size = size_of::<InterfaceData>() as u32;
             if SetupDiEnumDeviceInterfaces(set, null(), &guid, index, &mut info) == 0 {
                 if std::io::Error::last_os_error().raw_os_error() != Some(259) {
                     // ERROR_NO_MORE_ITEMS
-                    return Err(Box::new(DeviceStatus::unavailable(
-                        "设备枚举中断，请重新检测",
-                    )));
+                    return Err("设备枚举中断，请重新检测".into());
                 }
                 break;
             }
@@ -212,18 +187,8 @@ fn open_keyboard() -> Result<(DeviceStatus, String, OwnedHandle), Box<DeviceStat
             }
             let manufacturer = read_string(handle, HidD_GetManufacturerString);
             let product = read_string(handle, HidD_GetProductString);
-            if manufacturer.as_deref() != Some("SOAI")
-                || product.as_deref() != Some("Gaming Keyboard")
-            {
-                continue;
-            }
-            if candidate.is_some() {
-                return Err(Box::new(DeviceStatus::unavailable(
-                    "检测到多把匹配的键盘，请只连接要配置的一把",
-                )));
-            }
-            candidate = Some((
-                DeviceStatus {
+            candidates.push(Candidate {
+                status: DeviceStatus {
                     connection_id: None,
                     connected: true,
                     vendor_id: format!("{:04X}", attr.vendor_id),
@@ -242,15 +207,12 @@ fn open_keyboard() -> Result<(DeviceStatus, String, OwnedHandle), Box<DeviceStat
                     message: "已识别配置接口".into(),
                 },
                 path,
-                owned,
-            ));
+                handle: owned,
+            });
         }
-        candidate.ok_or_else(|| {
-            Box::new(DeviceStatus::unavailable(if matched_but_inaccessible {
-                "检测到目标设备，但无法读取 HID 接口"
-            } else {
-                "未检测到 GK600FS，请检查 USB 连接"
-            }))
-        })
+        if candidates.is_empty() && matched_but_inaccessible {
+            return Err("检测到目标设备，但无法读取 HID 接口".into());
+        }
+        Ok(candidates)
     }
 }

@@ -211,6 +211,33 @@ mod tests {
         assert!(!t.sent.iter().any(|f| f[0..3] == [0, 4, 0x27]));
     }
     #[test]
+    fn every_corrupt_preflight_fails_without_any_io() {
+        let changes: [fn(&mut PreparedMacroPlan); 8] = [
+            |p| p.macro_frames.clear(),
+            |p| p.macro_frames[1].report[9] ^= 1,
+            |p| p.macro_frames[2].report[0] = 1,
+            |p| p.macro_checksum ^= 1,
+            |p| p.top_frames[0].report[2] ^= 1,
+            |p| p.top_frames[2].report[0] = 1,
+            |p| p.top_checksum ^= 1,
+            // Point to an empty slot while preserving an otherwise valid sum.
+            |p| {
+                p.top_frames[2].report[54] = 1;
+                p.top_checksum += 1;
+            },
+        ];
+        for change in changes {
+            let mut p = plan();
+            let mut io = Mock::new(&p);
+            change(&mut p);
+            let e = run(&mut io, &p, Instant::now() + Duration::from_secs(5)).unwrap_err();
+            assert!(matches!(e.stage, FailureStage::NotSent));
+            assert!(io.sent.is_empty());
+            assert_eq!(io.gets, 0);
+        }
+    }
+
+    #[test]
     fn malformed_snapshot_and_expired_deadline_never_send() {
         let p = plan();
         let mut t = Mock::new(&p);

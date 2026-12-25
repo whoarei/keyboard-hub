@@ -4,10 +4,11 @@
 :root{color-scheme:light;--ink:#182434;--muted:#53657b;--border:#dbe4ee;--accent:#096a88;--surface:#f3f7fa}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f1f5f8;color:var(--ink);font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif}main{max-width:1150px;margin:36px auto;padding:48px 60px;background:#fff;box-shadow:0 12px 40px #18354a12;border:1px solid #e4ebf1;border-radius:14px}h1{font-size:2.15rem;line-height:1.25;letter-spacing:-.03em;margin:0 0 1em}h2{font-size:1.45rem;margin:2.4em 0 .8em;padding-bottom:.35em;border-bottom:2px solid #d9e8ee;scroll-margin-top:20px}h3{font-size:1.13rem;margin:1.8em 0 .5em}p,li{overflow-wrap:anywhere}a{color:var(--accent)}blockquote{margin:0 0 2em;padding:14px 20px;background:#fff8e8;border-left:4px solid #d89a22;color:#584825;border-radius:4px}blockquote p{margin:.25em 0}nav{background:var(--surface);padding:16px 22px;border-radius:8px}nav strong{color:#355166}nav ol{columns:2;margin:.4em 0;padding-left:1.4em}nav li{break-inside:avoid}table{border-collapse:collapse;width:100%;font-size:.9rem;margin:1.2em 0;table-layout:auto}th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top}th{background:#eaf2f6;color:#244459}tbody tr:nth-child(even){background:#f8fafc}code{font-family:Consolas,monospace;font-size:.9em;background:#edf3f5;border-radius:3px;padding:.12em .3em}pre{padding:18px;background:#122333;color:#e6f4fa;overflow:auto;border-radius:7px;line-height:1.55}pre code{background:none;color:inherit;padding:0}footer{margin-top:3em;border-top:1px solid var(--border);padding-top:1em;color:var(--muted);font-size:.85rem}@media(max-width:700px){main{margin:0;padding:26px 18px;border:0;border-radius:0}nav ol{columns:1}table{display:block;overflow:auto}h1{font-size:1.65rem}}@media print{body{background:white;font-size:10pt}main{max-width:none;margin:0;padding:0;border:0;box-shadow:none}nav{background:#f3f7fa}h2,h3{break-after:avoid}table,pre{break-inside:auto}tr{break-inside:avoid}a{color:inherit;text-decoration:none}}
 </style></head><body><main><nav aria-label="目录"><strong>目录</strong><ol><li><a href="#section-2">1. 证据与适用范围</a></li><li><a href="#section-3">2. USB/HID 枚举与接口选择</a></li><li><a href="#section-4">3. 传输层</a></li><li><a href="#section-6">4. 已识别的业务命令与序列</a></li><li><a href="#section-11">5. 按键和灯索引资源</a></li><li><a href="#section-12">6. 宏数据写入（静态分析）</a></li><li><a href="#section-19">7. 固件升级工具的边界</a></li><li><a href="#section-20">8. 未完成项与后续验证</a></li><li><a href="#section-21">9. 灯效设置的界面对照实测（2026-10-29）</a></li><li><a href="#section-22">10. 逐键灯色读取的日志复核</a></li><li><a href="#section-23">11. Top 映射与 Fn 层联动的实测</a></li><li><a href="#section-24">12. 新版程序的灯效用户观察（2026-10-30）</a></li><li><a href="#section-25">13. 基础层按键输出的用户观察（2026-10-30）</a></li><li><a href="#section-26">14. 应用连接状态的用户观察（2026-10-30）</a></li><li><a href="#section-27">15. 键盘开关断电后的用户观察（2026-10-30）</a></li></ol></nav><h1 id="section-1">惠普 GK600FS 键盘 USB 通信协议逆向记录</h1>
 <blockquote>
-<p>更新：2026-10-30；对象为本目录安装包所含 <code>DeviceDriver.exe</code> 和当前连接的 <code>05AC:024F</code> 设备。本文是截至本次分析的协议记录，<strong>尚不是完整、经端到端验证的协议规范</strong>：已抓取启动交换，但大部分配置命令的字段、写入结果和恢复尚未实测。下文明确区分设备实测、程序静态分析和推测；不要把未知字段当成零或照样本盲目写入设备。</p>
+<p>本文记录 2026-10-29 至 2026-10-30 对原厂 <code>DeviceDriver.exe</code> 和样机 <code>05AC:024F</code> 的观察，并说明 Keyboard Hub 0.1.2 的实现范围。设备应答、用户现场观察和程序静态分析是不同的证据。<strong>尚未验证完整协议、所有固件的兼容性或设备配置读回。</strong></p>
 </blockquote>
-<p>配套应用现名为 <strong>Keyboard Hub</strong>，此前名为 Keystudio。为准确保留现场测试的版本及文件名，本文历史记录继续使用测试时的原名称。</p>
+<p>配套应用现名为 <strong>Keyboard Hub</strong>，此前名为 Keystudio。以下原厂程序、样机、旧版本号和文件名沿用当时的记录。“当前设备”和“本次测试”指相应章节记录的历史现场。0.1.2 的代码核对与模拟测试没有新增硬件实测。</p>
 <h2 id="section-2">1. 证据与适用范围</h2>
+<p>仓库提供布局、离线测试和一份去除设备标识的宏样本 <code>evidence/macro_first_save_20261030.bin</code>。原安装包、提取目录、数据库、完整抓包、汇编及其他历史分析资料仅保存在原环境。下列路径用于定位证据，除非标为仓库命令，均无须在新环境运行。</p>
 <ul>
 <li>安装包 <code>惠普 GK600FS 游戏键盘 Driver V1.0 20230419.exe</code>：SHA-256 <code>E9409C1C41BF7A6858872402A0952EAAF7C01227EB756FFDA40B8F6C275A653F</code>。它是 Inno Setup 6.1 安装包，不是通信程序本体；本次未运行安装器，已离线提取至 <code>extracted/app/</code>。</li>
 <li>配置程序 <code>DeviceDriver.exe</code>：SHA-256 <code>FD796A23AF9B2663D1A6E873BF8D21E4280AFFBF7F6A6A0AC5EEFBA4150347A5</code>；x86 PE，默认映像基址 <code>0x00400000</code>。以下 VA 是此文件的静态虚拟地址，可在 <code>tools/device-disasm.txt</code> 搜索。</li>
@@ -60,8 +61,12 @@
 <td><code>MI_01</code> 含键盘、消费者控制、系统控制、鼠标和厂商定义集合</td>
 </tr>
 </tbody></table>
-<p><code>MI_02</code> 的能力与应用程序要求至少 65 字节 Feature Report 相符。接口编号是当前枚举结果；实现时应按 VID/PID、顶层 Usage Page/Usage、报告能力筛选，而不是假设所有设备路径或接口编号恒定。一个 USB 复合设备可有多个 HID 路径，不能只匹配 VID/PID 后任取第一个。输入、输出能力存在并不证明配置程序使用 Input/Output 进行配置。</p>
-<p>只读复现：在 Windows PowerShell 中运行 <code>Add-Type -Path .\device_info_tmp.cs; [HIDInfo]::Run()</code>。查询脚本使用 SetupAPI、<code>HidD_GetAttributes</code>、<code>HidP_GetCaps</code> 和 <code>HidP_GetValueCaps</code>，不调用 Feature 读写。设备访问受当前环境权限限制，可能需要在能访问 HID 的正常用户环境中运行。</p>
+<p>上表描述了当时样机的接口。不同设备可能有多个 HID 路径，不能只凭 VID/PID 选择第一个接口。输入和输出能力也不能证明配置程序会使用它们传输配置。</p>
+<p><strong>Keyboard Hub 0.1.2 的筛选条件</strong>包括 VID/PID <code>05AC:024F</code>、<code>MI_02</code>、顶层 Usage Page/Usage <code>FF13:0001</code>、Feature 报告长度恰好 65 字节、设备版本 <code>0117</code>、厂商 <code>SOAI</code> 和产品 <code>Gaming Keyboard</code>。匹配多把键盘时暂停写入。程序保留检测时的句柄，在写入前重新核对连接标识。断开或换机后，需要重新检测并检查写入范围。</p>
+<p>仓库提供以下可选的 Windows 只读识别测试。该测试需要连接目标设备，断言程序使用的部分描述符，不发送配置报告。先前未缓存依赖时请先执行普通 Cargo 测试。</p>
+<pre><code class="language-powershell">cargo test --locked --offline --manifest-path src-tauri/Cargo.toml connected_gk600fs_has_matching_configuration_interface -- --ignored --nocapture
+</code></pre>
+<p>历史样机的完整能力查询使用原环境专用脚本 <code>device_info_tmp.cs</code>，其中还包括 <code>HidP_GetValueCaps</code>。仓库测试不复现表中每个能力字段。</p>
 <h2 id="section-4">3. 传输层</h2>
 <p>以下主要为配置程序静态分析；启动时已通过 Windows API 拦截验证的内容见第 3.1 节，尚未获得 USB 总线抓包。</p>
 <ol>
@@ -72,6 +77,7 @@
 <li>在该发送路径的可选应答检查中，程序读取结果的 Windows 缓冲区偏移 4（即业务偏移 3）：<code>FF</code> 时再次发送并读取一次；最终值为 <code>01</code> 时该路径返回成功。其他值/其他命令是否具有同样含义未确认。调用者可传入等待时间；它不是整个协议的通用超时。</li>
 <li>多包路径每次传 64 字节业务数据，包之间再次补上报告 ID。VA <code>0x44A410</code> 的大于 65 的长度分支计算 <code>(长度 &gt;&gt; 6) - 1</code> 个包；不要将传入参数直接理解为线上的总字节数。另一多包路径 VA <code>0x44A650</code> 包间等待 2 ms，并检查 100 ms 总耗时。VA <code>0x44A780</code> 读取路径在发送请求后等待 3 ms 并按块读取。各时序只对相应代码路径有证据，不可推广为设备全局规定。</li>
 </ol>
+<p><strong>与原厂程序不同的处理</strong>。Keyboard Hub 对需要成功应答的命令检查报告 ID、命令和状态，部分命令还核对数据字节和。遇到 <code>FF</code>、其他异常状态或超时即停止，不自动重发。灯效、独立基础层和宏加基础层的事务时间预算分别为 4、8 和 15 秒。基础层最后一条 <code>04 F0</code> 应答也必须在期限前返回。超时表示结果不确定，不能据此判断设备未写入。系统调用若仍在等待，界面会提示等待并保持关闭保护，实际等待时间可能长于事务预算。</p>
 <h3 id="section-5">3.1 启动时 Windows API 实测（2026-10-29）</h3>
 <p>使用用户授权启动的 <code>DeviceDriver.exe</code>，在其访问 <code>05AC:024F</code> 的 <code>MI_02</code> 接口时记录了九个 <code>HidD_SetFeature</code> 请求。以下偏移均为 <strong>65 字节 Windows API 缓冲区</strong>偏移，首字节 <code>0</code> 为报告 ID；省略的发送字节均为 <code>00</code>。程序的所有九次 SetFeature 调用返回成功。本表只代表此次启动的实际值，不应当作设备的默认配置或任意时刻的当前状态。</p>
 <table>
@@ -262,12 +268,12 @@ SetFeature: 00 | 04 F0 00 ...
 <td>具体语义未确认</td>
 </tr>
 </tbody></table>
-<p>另一条 VA <code>0x414F10</code> 键位路径使用配置层参数 1，命令由 <code>04 11</code> 改为 <code>04 27</code>，偏移 8 仍为 <code>09</code>，同样发送 9 块并以 <code>04 02</code>、<code>04 F0</code> 收尾。第一条路径使用层参数 0；它们是否分别称为普通层与 Fn 层，仍待确认。</p>
+<p>另一条 VA <code>0x414F10</code> 键位路径使用配置层参数 1，命令由 <code>04 11</code> 改为 <code>04 27</code>，偏移 8 仍为 <code>09</code>，同样发送 9 块并以 <code>04 02</code>、<code>04 F0</code> 收尾。第 6.2 和第 11 节记录了样机上与 Top、Fn 层对应的两组事务。Keyboard Hub 只写入基础层 <code>04 11</code>，不发送 Fn 层 <code>04 27</code>。</p>
 <h3 id="section-8">4.2 逐键灯色</h3>
 <p>写入路径 VA <code>0x41E280</code>：<code>04 18</code> → <code>04 23</code>（业务偏移 8 为 <code>03</code> 或 <code>09</code>）→ 3 或 9 个 64 字节数据块 → <code>04 02</code> → <code>04 F0</code>。RGB 分支按索引 i 构造四字节记录：偏移 <code>4*i</code> 为 i，<code>4*i+1..3</code> 分别为数据库 <code>rgbvalue</code> 的低、中、高字节；数据偏移 <code>574..575</code> 为 <code>AA 55</code>，发送 9 块。单色分支每索引 1 字节，颜色值大于零时通常写 <code>FF</code>，另一映射分支写 <code>FD</code>；偏移 <code>190..191</code> 为 <code>AA 55</code>，发送 3 块。颜色通道顺序和索引对应关系尚未实机验证。该函数随后还调用另一灯效设置路径（VA <code>0x41E600</code>）；它发送 <code>04 18</code>、<code>04 13</code>、一个数据块、<code>04 02</code>、<code>04 F0</code>，数据块偏移 0 为 <code>80</code>、9..10 为 <code>0F 0F</code>、14..15 为 <code>AA 55</code>，其他变量字段来自灯效数据库。其实际效果未知。</p>
 <p>读取路径 VA <code>0x41E7A0</code>：发送 <code>04 F5</code>，业务偏移 8 为 <code>03</code> 或 <code>09</code>，经 VA <code>0x44A780</code> 读取相应数量的数据块，随后发送 <code>04 02</code>。后续代码按索引解释单色数据；RGB 分支按四字节一组读取相应记录的 <code>+1/+2/+3</code> 并构造颜色。索引到物理灯、记录 <code>+0</code> 的用途、是否支持所有设备状态及错误响应仍须实机确认。</p>
 <h3 id="section-9">4.3 灯效菜单编号（静态分析）</h3>
-<p>原驱动存在两套菜单映射，取决对象 <code>+0x75A</code> 的运行时分支。当前实机的“静态恒亮”=<code>01</code>、“随波逐流”=<code>0B</code> 与非零分支一致；其余编号仅由静态分析得出。数字是原程序菜单传递的模式值，并非所有固件通用的协议枚举。语言项来自 <code>language/2052.lan</code>。</p>
+<p>原厂程序有两套菜单映射，取决于对象 <code>+0x75A</code> 的运行时分支。样机上的“静态恒亮”=<code>01</code>、“随波逐流”=<code>0B</code> 与非零分支一致。下表按静态分析整理，第一列是十进制模式值。Keyboard Hub 使用非零分支的 20 项。后续用户观察见第 12 节，尚未与原厂逐项对照，不能将编号推广到其他固件。语言项来自 <code>language/2052.lan</code>。</p>
 <table>
 <thead>
 <tr>
@@ -377,9 +383,9 @@ SetFeature: 00 | 04 F0 00 ...
 <td>此分支未见该菜单项</td>
 </tr>
 </tbody></table>
-<p>当前设备界面对照确认了模式 <code>01</code> 和 <code>0B</code>；亮度有 <code>15→7</code> 对应业务字节 <code>10→08</code> 的实测。其他模式、速度变化及取值边界仍须验证。</p>
+<p>原厂界面对照中，亮度 <code>15→7</code> 对应业务字节 <code>10→08</code>。第 9 节记录更多字段的对照证据。Keyboard Hub 将亮度、速度的百分比四舍五入到 0–15 级，再各加一写入报文。</p>
 <h3 id="section-10">4.4 其他可见流程</h3>
-<p>VA <code>0x41E0D0</code> 是灯效设置路径：其查询 <code>t_light_data</code>（按 profile 和 mode），序列依次构造 <code>04 18</code>、<code>04 13</code>（偏移 8 为 <code>01</code>）、可变数据（偏移 14、15 为 <code>AA 55</code>）、<code>04 02</code>、<code>04 F0</code>。可变数据块偏移 0 为当前 mode，1、2、3 分别取数据库字段 <code>byte2</code>、<code>byte3</code>、<code>byte4</code>，8 为 <code>colortype</code>，9 为 <code>byte6+1</code>，10 为 <code>byte7+1</code>（均截断到 8 位），11 为 <code>byte5</code>，14..15 为 <code>AA 55</code>，其余清零。字段名来自程序数据库，不能据此断言 byte2 等具体代表亮度、速度或颜色，也不能推断 <code>AA 55</code> 在所有包中有同一语义。</p>
+<p>VA <code>0x41E0D0</code> 是灯效设置路径：其查询 <code>t_light_data</code>（按 profile 和 mode），序列依次构造 <code>04 18</code>、<code>04 13</code>（偏移 8 为 <code>01</code>）、可变数据（偏移 14、15 为 <code>AA 55</code>）、<code>04 02</code>、<code>04 F0</code>。可变数据块偏移 0 为当前 mode，1、2、3 分别取数据库字段 <code>byte2</code>、<code>byte3</code>、<code>byte4</code>，8 为 <code>colortype</code>，9 为 <code>byte6+1</code>，10 为 <code>byte7+1</code>（均截断到 8 位），11 为 <code>byte5</code>，14..15 为 <code>AA 55</code>，其余清零。第 9 节给出了部分字段的界面对照，仍不能推断 <code>AA 55</code> 在所有报文中有相同语义。</p>
 <p>原厂程序代码的静态分析显示，多彩纵横模式（RGB 分支模式值 <code>0A</code>）使用向上 <code>02</code>、向下 <code>03</code>；方向值经数据库字段 <code>byte5</code> 写入上述灯效数据块偏移 11。方向图标还需注意：原厂资源 <code>img_direction_left.png</code> 实际指向右，<code>img_direction_right.png</code> 实际指向左。这些是原程序代码及资源的静态证据。用户随后在 0.1.7 中分别选择上下方向并同步，报告两次均成功但灯效无明显变化；这一观察尚不能确认方向的实际效果，也不能据此推断其他模式的方向取值或效果。</p>
 <h2 id="section-11">5. 按键和灯索引资源</h2>
 <p><code>extracted/app/KeyboardLayout.xml</code> 有 99 个键，提供 <code>code</code>、<code>key_index</code>、<code>light_index</code>、UI 坐标和 <code>fnlayer_disable</code>。样本中每条 <code>key_index</code> 都等于 <code>light_index</code>，编号不连续，范围 <code>1..123</code>；不能假设编号连续。多数 <code>code</code> 与 USB HID Keyboard/Keypad Usage 相对应，例如 A=<code>04</code>、Esc=<code>29</code>、左 Ctrl=<code>E0</code>。Fn 的 <code>AF</code> 是软件资源中的特殊值，不应直接当成标准键盘 Usage。<code>fnlayer_disable</code> 是 UI 配置字段，不能直接认定为固件中 Fn 层的编码。</p>
@@ -669,7 +675,7 @@ SetFeature: 00 | 04 F0 00 ...
 </tr>
 <tr>
 <td>E</td>
-<td align="right">0x8</td>
+<td align="right">0x08</td>
 <td align="right">40</td>
 <td align="right">40</td>
 <td align="right">1</td>
@@ -704,7 +710,7 @@ SetFeature: 00 | 04 F0 00 ...
 </tr>
 <tr>
 <td>I</td>
-<td align="right">0xc</td>
+<td align="right">0x0c</td>
 <td align="right">45</td>
 <td align="right">45</td>
 <td align="right">0</td>
@@ -738,11 +744,11 @@ SetFeature: 00 | 04 F0 00 ...
 <td align="right">0</td>
 </tr>
 <tr>
-<td>\</td>
-<td align="right"></td>
+<td>&#92;&#124;</td>
 <td align="right">0x31</td>
 <td align="right">67</td>
 <td align="right">67</td>
+<td align="right">1</td>
 </tr>
 <tr>
 <td>7</td>
@@ -781,7 +787,7 @@ SetFeature: 00 | 04 F0 00 ...
 </tr>
 <tr>
 <td>A</td>
-<td align="right">0x4</td>
+<td align="right">0x04</td>
 <td align="right">56</td>
 <td align="right">56</td>
 <td align="right">0</td>
@@ -795,49 +801,49 @@ SetFeature: 00 | 04 F0 00 ...
 </tr>
 <tr>
 <td>D</td>
-<td align="right">0x7</td>
+<td align="right">0x07</td>
 <td align="right">58</td>
 <td align="right">58</td>
 <td align="right">0</td>
 </tr>
 <tr>
 <td>F</td>
-<td align="right">0x9</td>
+<td align="right">0x09</td>
 <td align="right">59</td>
 <td align="right">59</td>
 <td align="right">0</td>
 </tr>
 <tr>
 <td>G</td>
-<td align="right">0xa</td>
+<td align="right">0x0a</td>
 <td align="right">60</td>
 <td align="right">60</td>
 <td align="right">0</td>
 </tr>
 <tr>
 <td>H</td>
-<td align="right">0xb</td>
+<td align="right">0x0b</td>
 <td align="right">61</td>
 <td align="right">61</td>
 <td align="right">0</td>
 </tr>
 <tr>
 <td>J</td>
-<td align="right">0xd</td>
+<td align="right">0x0d</td>
 <td align="right">62</td>
 <td align="right">62</td>
 <td align="right">0</td>
 </tr>
 <tr>
 <td>K</td>
-<td align="right">0xe</td>
+<td align="right">0x0e</td>
 <td align="right">63</td>
 <td align="right">63</td>
 <td align="right">0</td>
 </tr>
 <tr>
 <td>L</td>
-<td align="right">0xf</td>
+<td align="right">0x0f</td>
 <td align="right">64</td>
 <td align="right">64</td>
 <td align="right">0</td>
@@ -907,7 +913,7 @@ SetFeature: 00 | 04 F0 00 ...
 </tr>
 <tr>
 <td>C</td>
-<td align="right">0x6</td>
+<td align="right">0x06</td>
 <td align="right">76</td>
 <td align="right">76</td>
 <td align="right">0</td>
@@ -921,7 +927,7 @@ SetFeature: 00 | 04 F0 00 ...
 </tr>
 <tr>
 <td>B</td>
-<td align="right">0x5</td>
+<td align="right">0x05</td>
 <td align="right">78</td>
 <td align="right">78</td>
 <td align="right">0</td>
@@ -1115,9 +1121,10 @@ SetFeature: 00 | 04 F0 00 ...
 <td>子值 1、2、3 分别变为 <code>01</code>、<code>04</code>、<code>02</code></td>
 </tr>
 </tbody></table>
-<p>相邻非延时事件间，程序插入 <code>0A 00 00 50</code>；不能据此未经验证就断定延时的物理单位。数据末尾 <code>N×64-2..N×64-1</code> 写入 <code>AA 55</code>。按下/释放方向、循环选项、设备容量限制和所有错误处理尚未确认。键转换例子：Windows A–Z 变为 HID <code>04..1D</code>，1–9 变为 <code>1E..26</code>，0 变为 <code>27</code>；Enter、Esc、Backspace、Tab、Space 分别为 <code>28..2C</code>。键位映射的另一转换函数 VA <code>0x44D0C0</code> 将修饰键 <code>E0..E7</code> 转成位掩码 <code>01..80</code>。</p>
+<p>相邻非延时事件间，程序插入 <code>0A 00 00 50</code>；不能据此未经验证就断定延时的物理单位。数据末尾 <code>N×64-2..N×64-1</code> 写入 <code>AA 55</code>。第 6.1–6.6 节提供了部分动作、绑定和循环的样本，实际容量与异常处理仍未完整验证。键转换例子：Windows A–Z 变为 HID <code>04..1D</code>，1–9 变为 <code>1E..26</code>，0 变为 <code>27</code>；Enter、Esc、Backspace、Tab、Space 分别为 <code>28..2C</code>。键位映射的另一转换函数 VA <code>0x44D0C0</code> 将修饰键 <code>E0..E7</code> 转成位掩码 <code>01..80</code>。</p>
+<p>Keyboard Hub 对录制事件按浏览器时间戳计算毫秒间隔，显式的零延时会保留。手工添加的相邻动作之间若未指定延时，编码器按原程序的规则插入值 10。录制中的动作要等释放配对完成、停止录制后才写入草稿。</p>
 <p>原程序构造宏目录和查找按键所关联宏时，分别在 <code>0x4208E7</code>、<code>0x414B63</code> 调用同一个 <code>0x4036A0</code> 获取宏列表；后者从下标 0 开始遍历并包含空指针槽，找到匹配的宏对象后，在 <code>0x414BBD</code> 将下标的低字节写入按键映射记录的第 2 字节。由此可以静态确定这里写入的是<strong>该列表的零基位置</strong>；固件对该值的解释仍未实机验证。查询加载路径 <code>0x4098DE..0x4098F5</code> 将数据库 <code>t_key_data</code> 的 <code>macro2value</code>、<code>macro3value</code> 分别放入对象 <code>+0x20</code>、<code>+0x24</code>；映射构造路径 <code>0x414BA6..0x414BC4</code> 取这两个字段的低字节写入记录第 3、4 字节。对于原厂宏类型 3 的界面保存路径，中文语言资源 196、197、198 分别为“播放一次”“播放多次”“再按键时停止”，下拉选项数据依次为 <code>0</code>、<code>1</code>、<code>2</code>（<code>0x40DFA9..0x40E090</code>）；<code>0x40FB4B..0x40FC28</code> 将选中值写入 <code>macro2value</code>。仅选择“播放多次”（值 <code>1</code>）时读取循环次数，限制到 <code>1..255</code> 并写入 <code>macro3value</code>；新对象构造时这两个字段为零。因此，沿此原厂界面路径静态推导的记录为 <code>[06, 宏列表零基位置, 播放模式, 循环次数]</code>，其中播放一次和再按键时停止的次数字段保持初始值 <code>00</code>。其他创建路径、固件对这些字段的实际解释和执行行为均尚未验证。</p>
-<p><code>0x420D02</code> 处按记录末尾偏移计算发送块数：恰好被 64 整除时为 <code>偏移/64 + 1</code>，否则为 <code>向下取整(偏移/64) + 2</code>；随后把 <code>AA 55</code> 写入最后一块末尾。离线编码器的边界测试覆盖空表、空事件槽、448 字节整边界、452 字节非整边界以及 <code>0xE00</code> 缓冲区约束。在编码器的单个非空槽模型下，778 个原始事件仍可装入该缓冲区，779 个会被拒绝；这只是本地编码器的边界，不代表原程序其他检查、固件容量或实际宏可执行长度已经验证。现有编码器的输入不能区分空指针槽和有对象但无事件槽，未来若支持稀疏列表需先补充这种表示。</p>
+<p><code>0x420D02</code> 处按记录末尾偏移计算发送块数：恰好被 64 整除时为 <code>偏移/64 + 1</code>，否则为 <code>向下取整(偏移/64) + 2</code>；随后把 <code>AA 55</code> 写入最后一块末尾。离线编码器的边界测试覆盖空表、空事件槽、448 字节整边界、452 字节非整边界以及 <code>0xE00</code> 缓冲区约束。在编码器的单个非空槽模型下，778 个原始事件仍可装入该缓冲区，779 个会被拒绝；这只是本地编码器的边界，不代表原程序其他检查、固件容量或实际宏可执行长度已经验证。应用按列表顺序分配槽位。尚未支持稀疏列表，也不能为不同绑定单独配置同一宏的播放方式。</p>
 <p>发送辅助函数 <code>0x44A410</code> 内部会检查状态并返回成功或失败；宏写入路径中 <code>0x420878</code> 和 <code>0x420D54</code> 调用后没有立即检查该返回值。此为原程序静态控制流观察，不应据此认为宏事务具备可靠的失败回滚或确认机制；第 6.1 至 6.6 节的观察不代表其他宏配置已获设备抓包或物理执行验证。</p>
 <h3 id="section-13">6.1 宏写入实测样本（2026-10-30）</h3>
 <p>使用原厂程序录制一次 A 按下／释放后，界面还记录到一组左 Shift 按下／释放；选用的默认延时为 10。原厂程序在用户停止录制后，以及再次点击“保存”后，分别发送了两笔内容相同的宏写入。以下是对本次目标设备 MI_02 Feature API 调用的观察，并非 USB 总线抓包，也不能单凭命令应答证明宏可执行。</p>
@@ -1151,7 +1158,7 @@ SetFeature: 00 | 04 F0 00 ...
 <li>第 3.1、9 和 11 节已有部分 Windows HID 调用记录；第 12–14 节记录用户对新版灯光、按键和 USB 连接的观察。先前仅拔除 USB 的测试可能期间由电池供电，不能单凭该测试推断完全断电；第 15 节另记录用户使用键盘开关断电后的观察。仍缺少 USB 总线抓包，配置写入后的主动读回一致性未验证。</li>
 <li>所有模式编号及含义、宏动作的方向和延时单位、完整键位动作枚举、分层语义、分包长度参数、错误码、校验/结束标识，以及断电保持的实现机制和其他配置条件仍需确认。文中 64 字节帧和已列序列不意味着全协议已覆盖。</li>
 <li>完成验证仍需逐项更改一个可恢复设置并对比前后报文、读回和恢复情况；涉及宏、灯光、键位和不同层。尤其不应对升级工具或未知命令进行试探性写入。</li>
-<li>证据定位：<code>extracted/app/device.xml</code>、<code>KeyboardLayout.xml</code>、<code>DeviceDriver.exe</code>；汇编 <code>tools/device-disasm.txt</code>（VA 可搜索），只读枚举脚本 <code>device_info_tmp.cs</code>。静态 VA 仅对应上文 SHA-256 指定的程序版本。</li>
+<li>以下文件仅保存在原分析环境中。<code>extracted/app/device.xml</code>、<code>KeyboardLayout.xml</code>、<code>DeviceDriver.exe</code>；汇编 <code>tools/device-disasm.txt</code>（VA 可搜索），只读枚举脚本 <code>device_info_tmp.cs</code>。静态 VA 仅对应上文 SHA-256 指定的程序版本。</li>
 </ul>
 <h2 id="section-21">9. 灯效设置的界面对照实测（2026-10-29）</h2>
 <p>使用当前连接的 <code>05AC:024F</code> 键盘和原程序，通过被动拦截 <code>MI_02</code> Feature 调用，并逐项修改原程序界面。原程序启动后当前灯效为“随波逐流”、随机颜色打开、亮度 15、速度 10、方向右。<strong>该基线是原程序启动并写入设置之后的状态，不代表启动前的设备状态。</strong> 每次只改变一个设置，随后恢复。以下偏移均不含 Windows 报告 ID。</p>
@@ -1199,14 +1206,15 @@ SetFeature: 00 | 04 F0 00 ...
 <p>实测原始日志为 <code>hid_interaction_trace.jsonl</code> 和 <code>hid_interaction_trace2.jsonl</code>；去除轮询后的灯效数据与 ACK 摘要为 <code>evidence/light_observations_trace2.json</code>。日志仅记录目标厂商配置接口的 Feature 操作，不包含普通按键输入。因第一次交互抓包中途停止，方向和彩色实测以第二份日志为准。</p>
 <h2 id="section-22">10. 逐键灯色读取的日志复核</h2>
 <p>对 <code>hid_interaction_trace.jsonl</code> 中的 <code>04 F5</code> 读取按请求分组，得到 335 次完整的九块采样；每块调用输出缓冲为 65 字节，去掉 Windows 报告 ID 后拼接共 576 字节。每个采样均可拆成 144 个四字节记录，记录首字节与 <code>0..143</code> 顺序一致。取设备原驱动启动后“随波逐流”的连续采样，索引 1 的记录依次出现 <code>01 00 03 FD</code>、<code>01 05 00 FD</code>、<code>01 2D 00 FD</code>、<code>01 7D 00 FD</code>；335 次中有 112 种不同完整内容，其中 333 次不同于第一帧。这支持该路径在动态模式下读取随时间变化的灯光数据，但仅凭该观察不能确定其固件内部来源或各颜色通道的物理对应。</p>
-<p>因此 <code>04 F5</code> 的动态返回值不能直接作为设备自定义逐键灯光配置的完整备份，亦不能据此宣称恢复了原有设置。读取调用、结构统计与样本见 <code>tools/analyze_f5.py</code> 和 <code>evidence/light_f5_readback_summary.json</code>；该分析只读取先前抓包，没有发送新指令。</p>
+<p>因此 <code>04 F5</code> 的动态返回值不能直接作为设备自定义逐键灯光配置的完整备份，亦不能据此宣称恢复了原有设置。读取调用、结构统计与样本见原环境专用的 <code>tools/analyze_f5.py</code> 和 <code>evidence/light_f5_readback_summary.json</code>。该分析只读取先前抓包，没有发送新指令。</p>
 <h2 id="section-23">11. Top 映射与 Fn 层联动的实测</h2>
 <p>本次重新启动原程序后，在其 Top 层将物理 <strong>F12</strong>（布局 <code>key_index=13</code>）设置为 <strong>F11</strong>，抓到两笔连续整表事务：</p>
 <ol>
 <li>Top：<code>04 18 → 04 11</code>（业务偏移 8 为 <code>09</code>）→ 9 个 64 字节数据块 → <code>04 02 → 04 F0</code>。576 字节数据中，槽偏移 <code>4×13=52</code> 的四字节为 <code>02 00 44 00</code>；其他索引 1..123 均为全零，末尾为 <code>AA 55</code>。<code>44</code> 与 F11 的 HID Usage 一致。<code>04 11</code>、<code>04 02</code>、<code>04 F0</code> 的状态分别为 <code>01</code>，<code>04 02</code> 返回小端 <code>45 01</code>，与这 576 字节总和 <code>0x0145</code> 一致。</li>
 <li>Fn：随后原程序自动发送独立的 <code>04 18 → 04 27</code>（偏移 8 为 <code>09</code>）→ 9 个 64 字节数据块 → <code>04 02 → 04 F0</code>，索引槽全部为零，末尾 <code>AA 55</code>。<code>04 27</code>、<code>04 02</code>、<code>04 F0</code> 状态为 <code>01</code>，<code>04 02</code> 返回 <code>FF 00</code>，等于 <code>AA + 55</code>。</li>
 </ol>
-<p><strong>一次 Top 层操作也自动写入了 Fn 层。</strong> 原程序本地数据库记录是稀疏配置，并非经过验证的设备完整备份；本次测试不能证明 Fn 层写入之前的内容，也不能据此声称已恢复原 Fn 配置。成功 ACK 与校验表示设备接受了这次事务，该次抓包本身不证明逐键功能或断电保持；后续用户观察见第 13、15 节。原始 Feature-only 记录 <code>hid_keymap_session.jsonl</code> 仅含 MI_02，不记录普通键盘输入；分析脚本 <code>tools/inspect_keymap_trace.py</code> 可提取各层非零槽、哈希和和校验。</p>
+<p><strong>原厂程序的一次 Top 层操作也自动写入了 Fn 层。</strong> 原程序本地数据库记录是稀疏配置，并非经过验证的设备完整备份；本次测试不能证明 Fn 层写入之前的内容，也不能据此声称已恢复原 Fn 配置。成功 ACK 与校验表示设备接受了这次事务，该次抓包本身不证明逐键功能或断电保持；后续用户观察见第 13、15 节。原始 Feature-only 记录 <code>hid_keymap_session.jsonl</code> 仅含 MI_02，不记录普通键盘输入。原环境专用分析脚本 <code>tools/inspect_keymap_trace.py</code> 可提取各层非零槽、哈希与校验和。</p>
+<p>仓库中的 <code>tools/inspect_macro_trace.py</code> 可离线分析用户已有的 MI_02 Feature 日志。工具按打开与关闭事件跟踪句柄归属，重新打开时独立识别后续操作。若日志缺少打开事件，仅在已知采集开始时句柄归属的情况下使用 <code>--handle</code>。缺失的生命周期事件无法靠数值推断。默认输出省略原始数据，不应随意分享日志或带 <code>--include-data</code> 的结果。</p>
 <h2 id="section-24">12. 新版程序的灯效用户观察（2026-10-30）</h2>
 <p>用户在当前连接的键盘上，通过 <code>dist/Keystudio-新图标.exe</code> 设置“静态恒亮”、颜色方式为“指定颜色”、红色、速度为界面中的已验证值 10/15，并观察了以下结果：</p>
 <table>
@@ -1383,4 +1391,4 @@ SetFeature: 00 | 04 F0 00 ...
 <p>用户使用 <code>dist/Keystudio-设备状态修复版.exe</code>，断开键盘 USB 并等待约 5–10 秒，报告应用自动显示“未连接”；重新插回后，报告应用自动显示“已连接”。这是对应用设备状态轮询和界面反馈的一次用户现场观察。状态检测基于 HID 设备元数据，不代表主动读取了灯效、按键或宏配置，也不能证明任意拔插时序均会被检测到。</p>
 <h2 id="section-27">15. 键盘开关断电后的用户观察（2026-10-30）</h2>
 <p>用户报告：通过键盘开关使键盘完全断电后重新使用，测试时的按键配置与灯效配置仍然保持。此结果来自用户现场反馈，并非应用主动读取设备配置或独立采集的 USB 报文。用户未提供本次断电持续时间、测试次数及具体配置细节，因此不能据此推断所有按键映射、灯效模式或断电条件均能保持；设备配置的主动读回和其他组合仍未验证。</p>
-<footer>离线协议逆向记录 · 更新至 2026-10-30 · 硬件实测与静态推断以正文标注为准</footer></main></body></html>
+<footer>离线协议记录 · 历史实测日期和适用范围见正文</footer></main></body></html>

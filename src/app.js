@@ -38,7 +38,7 @@ function createWorkspace(layout, store) {
     macroId: null,
     mouseButton: '左键',
     profileExporting: false,
-    profileExportStatus: '',
+    exportNotice: null,
     get profile() {
       return w.state.profiles.find((p) => p.id === w.state.activeId) || w.state.profiles[0];
     },

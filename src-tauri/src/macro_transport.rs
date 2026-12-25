@@ -1,14 +1,8 @@
-//! Candidate full macro-table transaction for the GK600FS.
-//!
-//! The sequence and 16-bit byte-sum reply match one captured original-driver
-//! transaction. A successful acknowledgement does not prove macro execution
-//! or readback. This module is not a Tauri command or a hardware entry point.
-//! A future device caller must hold both the in-process transaction lock and
-//! the existing named DEVICE_MUTEX across macro and any related keymap writes,
-//! reject concurrent original-driver operation, and treat the combined writes
-//! as non-atomic. Neither Fn-layer safety nor recovery can be inferred here.
+//! Full macro-table transaction used by macro_sync::run.
+//! The device caller serializes writes and holds one HID handle across both
+//! tables. An ACK and a byte sum do not verify playback or provide rollback.
 
-use crate::transport::{checksum, command, Transport};
+use crate::transport::{checksum, command, SystemTiming, Timing, Transport};
 use std::time::{Duration, Instant};
 
 const REPORT: usize = 65;
@@ -61,20 +55,6 @@ pub(crate) fn validate_macro_table(data: &[u8]) -> Result<(), String> {
         return Err("宏表填充或块数与原厂布局不符".into());
     }
     Ok(())
-}
-
-trait Timing {
-    fn now(&self) -> Instant;
-    fn sleep(&mut self, duration: Duration);
-}
-struct SystemTiming;
-impl Timing for SystemTiming {
-    fn now(&self) -> Instant {
-        Instant::now()
-    }
-    fn sleep(&mut self, duration: Duration) {
-        std::thread::sleep(duration)
-    }
 }
 
 fn deadline<C: Timing>(clock: &C, until: Instant) -> Result<(), String> {
@@ -296,7 +276,8 @@ mod tests {
     }
     #[test]
     fn invalid_tables_are_rejected_before_any_io() {
-        let mut inputs = vec![vec![], vec![0; 512], table(1), table(2), table(1)];
+        let mut inputs = vec![vec![], vec![0; 512], table(1), table(2), table(1), table(1)];
+        inputs[5][DIRECTORY + 12] = 1; // non-zero padding after the last event.
         inputs[2][0] = 0x91; // Not a record boundary.
         inputs[3][DIRECTORY + 2] = 1; // Reserved header byte.
         inputs[4][DIRECTORY] = 0xff; // Event count overflows payload.
