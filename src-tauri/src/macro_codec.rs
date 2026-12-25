@@ -340,6 +340,41 @@ mod tests {
     }
 
     #[test]
+    fn named_keys_preserve_hid_usage_in_both_macro_actions() {
+        // Runs of consecutive USB keyboard usages. Keep the holes at the
+        // non-US key (0x32) and function keys out of the named-key runs.
+        let groups = [
+            (0x28u8, "Enter Escape Backspace Tab Space Minus Equal BracketLeft BracketRight Backslash"),
+            (0x33, "Semicolon Quote Backquote Comma Period Slash CapsLock"),
+            (0x46, "PrintScreen ScrollLock Pause Insert Home PageUp Delete End PageDown ArrowRight ArrowLeft ArrowDown ArrowUp"),
+            (0x53, "NumLock NumpadDivide NumpadMultiply NumpadSubtract NumpadAdd NumpadEnter"),
+            (0x59, "Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 Numpad0 NumpadDecimal"),
+            (0xe0, "ControlLeft ShiftLeft AltLeft MetaLeft ControlRight ShiftRight AltRight MetaRight"),
+        ];
+        for (first, names) in groups {
+            for (offset, name) in names.split_ascii_whitespace().enumerate() {
+                let expected = first + u8::try_from(offset).unwrap();
+                let usage = keyboard_usage(name).expect("supported physical key");
+                let actions = encode_events(&[
+                    MacroEvent::Key {
+                        usage,
+                        pressed: true,
+                    },
+                    MacroEvent::Key {
+                        usage,
+                        pressed: false,
+                    },
+                ])
+                .unwrap();
+                assert_eq!(actions[0], [0, 0, expected, 0xb0], "{name} down");
+                assert_eq!(actions[2], [0, 0, expected, 0x30], "{name} up");
+            }
+        }
+        assert_eq!(keyboard_usage("Esc"), keyboard_usage("Escape"));
+        assert_eq!(keyboard_usage("Spacebar"), keyboard_usage("Space"));
+    }
+
+    #[test]
     fn browser_codes_translate_only_known_physical_keys() {
         assert_eq!(keyboard_usage("KeyA"), Some(4));
         assert_eq!(keyboard_usage("a"), Some(4));
