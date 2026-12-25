@@ -62,7 +62,7 @@ fn preflight(plan: &PreparedMacroPlan) -> Result<(Vec<u8>, [u8; 576]), String> {
         return Err("基础层预检校验不符".into());
     }
     let mut bindings = 0;
-    for entry in top_data[..572].chunks_exact(4) {
+    for entry in top_data[..572].as_chunks::<4>().0 {
         if entry[0] == 6 {
             bindings += 1;
             let directory = &macro_data[usize::from(entry[1]) * 4..usize::from(entry[1]) * 4 + 4];

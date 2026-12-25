@@ -31,8 +31,8 @@ pub(crate) fn validate_macro_table(data: &[u8]) -> Result<(), String> {
         return Err("宏表结束标记无效".into());
     }
     let mut next = DIRECTORY;
-    for entry in data[..DIRECTORY].chunks_exact(4) {
-        if entry == [0, 0, 0, 0] || entry == [0xff, 0xff, 0xff, 0xff] {
+    for entry in data[..DIRECTORY].as_chunks::<4>().0 {
+        if *entry == [0, 0, 0, 0] || *entry == [0xff, 0xff, 0xff, 0xff] {
             continue;
         }
         let offset = usize::from(u16::from_le_bytes([entry[0], entry[1]]));
@@ -125,7 +125,7 @@ fn run<T: Transport, C: Timing>(
     checked(transport, clock, until, 0x19, 0, None)?;
     checked(transport, clock, until, 0x15, blocks, None)?;
     clock.sleep(BULK_BOUNDARY_DELAY);
-    for (index, block) in data.chunks_exact(PAYLOAD).enumerate() {
+    for (index, block) in data.as_chunks::<PAYLOAD>().0.iter().enumerate() {
         deadline(clock, until)?;
         let mut frame = [0; REPORT];
         frame[1..].copy_from_slice(block);
@@ -210,7 +210,7 @@ mod tests {
         if events != 0 {
             data[0..2].copy_from_slice(&(DIRECTORY as u16).to_le_bytes());
             data[DIRECTORY..DIRECTORY + 2].copy_from_slice(&(events as u16).to_le_bytes());
-            for chunk in data[DIRECTORY + 8..end].chunks_exact_mut(4) {
+            for chunk in data[DIRECTORY + 8..end].as_chunks_mut::<4>().0 {
                 chunk.copy_from_slice(&[0xff, 0xff, 0, 0x50]);
             }
         }

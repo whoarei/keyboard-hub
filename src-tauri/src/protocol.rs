@@ -65,13 +65,11 @@ fn command(code: u8, count: Option<u8>, checked: bool, delay: u32) -> Frame {
     }
 }
 fn data_frames(data: &[u8]) -> Vec<Frame> {
-    debug_assert_eq!(data.len() % PAYLOAD_SIZE, 0);
-    data.chunks_exact(PAYLOAD_SIZE)
-        .map(|chunk| {
-            let mut payload = [0; PAYLOAD_SIZE];
-            payload.copy_from_slice(chunk);
-            Frame::new(&payload, false, 0)
-        })
+    let (blocks, remainder) = data.as_chunks::<PAYLOAD_SIZE>();
+    debug_assert!(remainder.is_empty());
+    blocks
+        .iter()
+        .map(|block| Frame::new(block, false, 0))
         .collect()
 }
 fn verify_indices<T>(values: &[(u8, T)]) -> Result<(), EncodeError> {

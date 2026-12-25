@@ -108,8 +108,8 @@ pub(crate) fn validate_prepared_top(data: &[u8; 576]) -> Result<(), String> {
     if data[572..] != [0, 0, 0xAA, 0x55] {
         return Err("基础层结束标记或保留字段无效".into());
     }
-    for (index, entry) in data[..572].chunks_exact(4).enumerate() {
-        if entry == [0, 0, 0, 0] {
+    for (index, entry) in data[..572].as_chunks::<4>().0.iter().enumerate() {
+        if *entry == [0, 0, 0, 0] {
             continue;
         }
         if index > u8::MAX as usize || !VALID_INDICES.contains(&(index as u8)) {
