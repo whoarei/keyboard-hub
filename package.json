@@ -6,10 +6,14 @@
   "scripts": {
     "dev": "node tools/dev-server.cjs",
     "desktop": "node tools/desktop.cjs",
-    "build": "cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo.toml"
+    "build": "cargo build --release --features custom-protocol --manifest-path src-tauri/Cargo.toml",
+    "test": "node tools/run-ui-tests.cjs",
+    "format": "prettier --write \"src/**/*.js\" \"src/**/*.css\" src/index.html \"tools/ui-*.cjs\" tools/run-ui-tests.cjs",
+    "format:check": "prettier --check \"src/**/*.js\" \"src/**/*.css\" src/index.html \"tools/ui-*.cjs\" tools/run-ui-tests.cjs"
   },
   "devDependencies": {
     "marked": "^17.0.5",
-    "playwright": "^1.62.1"
+    "playwright": "^1.62.1",
+    "prettier": "3.6.2"
   }
 }

@@ -1,0 +1,124 @@
+/* Macro playback options and manually inserted mouse actions. */
+.macro-options {
+  display: grid;
+  grid-template-columns: minmax(135px, 1fr) minmax(140px, 1fr) minmax(250px, 1.5fr);
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #353f43;
+  background: #20272d;
+  border-radius: 9px;
+}
+.macro-options .field {
+  gap: 7px;
+}
+.macro-options input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mouse-event-controls {
+  display: flex;
+  gap: 6px;
+}
+.mouse-event-controls select {
+  min-width: 70px;
+}
+.mouse-event-controls button {
+  white-space: nowrap;
+}
+.macro-options .field input,
+.macro-options .field select {
+  min-height: 36px;
+  padding: 8px 9px;
+}
+.macro-options .subtle-button {
+  padding: 8px 9px;
+}
+@media (max-width: 1250px) {
+  .macro-options {
+    grid-template-columns: 1fr 1fr;
+  }
+  .macro-options .field:last-child {
+    grid-column: 1/-1;
+  }
+  .mouse-event-controls select {
+    max-width: 150px;
+  }
+}
+.sync-scope {
+  line-height: 1.55;
+}
+.verified-setup {
+  width: 100%;
+  margin-top: 10px;
+}
+.sync-hint,
+.sync-result {
+  font-size: 10px;
+  line-height: 1.55;
+  color: #aebbb3;
+  margin: 8px 0 0;
+}
+.sync-result:empty {
+  display: none;
+}
+.sync-result {
+  color: #c7e9a3;
+  overflow-wrap: anywhere;
+}
+.keymap-warning {
+  margin: 18px 0 12px;
+}
+.keymap-errors {
+  color: #ffc1a4;
+  background: #392822;
+  border: 1px solid #725043;
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin: 12px 0;
+}
+.keymap-errors ul {
+  padding-left: 18px;
+  margin: 7px 0 0;
+}
+.keymap-sync {
+  width: 100%;
+  margin-top: 8px;
+}
+dialog#keymap-review,
+dialog#macro-preview-dialog {
+  max-width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: #1b232b;
+  color: #edf2f0;
+  border: 1px solid #475849;
+  border-radius: 14px;
+  padding: 0;
+  box-shadow: 0 24px 80px #0009;
+}
+dialog#keymap-review::backdrop,
+dialog#macro-preview-dialog::backdrop {
+  background: #05090cd9;
+}
+.keymap-review-content {
+  padding: 25px;
+}
+.keymap-review-content h2 {
+  margin: 0 0 12px;
+}
+.keymap-review-content p {
+  color: #c4cfcc;
+}
+.keymap-review-list {
+  max-height: 210px;
+  overflow: auto;
+  padding: 10px 10px 10px 30px;
+  background: #111a20;
+  border-radius: 8px;
+}
+.keymap-review-content .actions-row {
+  justify-content: flex-end;
+  margin-top: 20px;
+}

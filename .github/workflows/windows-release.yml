@@ -32,6 +32,8 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup component add rustfmt --toolchain stable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup default stable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustc --version
@@ -78,23 +80,17 @@ jobs:
       - name: Install Playwright Chromium
         run: npx --no-install playwright install chromium
 
-      - name: Run isolated UI tests
-        shell: pwsh
+      - name: Check formatting
         run: |
-          $tests = @(
-            'tools/ui-version-test.cjs',
-            'tools/ui-macro-sync-test.cjs',
-            'tools/ui-macro-clear-test.cjs',
-            'tools/ui-keymap-sync-test.cjs',
-            'tools/ui-device-status-test.cjs',
-            'tools/ui-window-chrome-test.cjs',
-            'tools/ui-profile-export-test.cjs'
-          )
-          foreach ($test in $tests) {
-            Write-Host "Running $test"
-            node $test
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          npm run format:check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+
+      - name: Run isolated UI tests
+        run: npm test
+
+      - name: Test offline trace analysis
+        run: python -B -m unittest discover -s tools -p "test_inspect_macro_trace.py"
 
       - name: Run offline-safe Rust tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml

@@ -1,24 +1,12 @@
-use super::{LightingRequest, LightingResult};
+use super::{LightingRequest, SyncResult};
 use std::time::{Duration, Instant};
 
 const REPORT: usize = 65;
 const DELAY: Duration = Duration::from_millis(15);
 
-pub trait Transport {
-    fn set(&mut self, data: &mut [u8; REPORT]) -> Result<(), String>;
-    fn get(&mut self, data: &mut [u8; REPORT]) -> Result<(), String>;
-}
+use crate::transport::{checksum, command as packet, Transport};
 
-fn packet(code: u8, count: u8) -> [u8; REPORT] {
-    let mut frame = [0u8; REPORT];
-    frame[1] = 4;
-    frame[2] = code;
-    frame[9] = count;
-    frame
-}
-
-// Original driver's nonzero menu branch. Only static, wave, and breathing
-// have been physically observed; the remaining names are experimental.
+// Only allow mode codes mapped from the original menu.
 fn mode_code(mode: &str) -> Option<u8> {
     match mode {
         "off" => Some(0x00),
@@ -45,7 +33,7 @@ fn mode_code(mode: &str) -> Option<u8> {
     }
 }
 
-fn validate(request: &LightingRequest) -> Result<(), String> {
+pub(crate) fn validate(request: &LightingRequest) -> Result<(), String> {
     if mode_code(&request.mode).is_none() {
         return Err("不支持该灯效模式；请使用列表中可同步的模式".into());
     }
@@ -69,7 +57,7 @@ pub fn run<T: Transport>(
     transport: &mut T,
     request: &LightingRequest,
     deadline: Instant,
-) -> Result<LightingResult, String> {
+) -> Result<SyncResult, String> {
     validate(request)?;
     let mut data = [0u8; REPORT];
     data[1] = mode_code(&request.mode).expect("request was validated before frame construction");
@@ -82,9 +70,7 @@ pub fn run<T: Transport>(
     data[12] = request.direction;
     data[15] = 0xaa;
     data[16] = 0x55;
-    let checksum = data[1..]
-        .iter()
-        .fold(0u16, |sum, byte| sum.wrapping_add(u16::from(*byte)));
+    let checksum = checksum(&data[1..]);
     let execute = |t: &mut T,
                    mut frame: [u8; REPORT],
                    code: u8,
@@ -134,7 +120,7 @@ pub fn run<T: Transport>(
     std::thread::sleep(DELAY);
     execute(transport, packet(0x02, 0), 0x02, Some(checksum))?;
     execute(transport, packet(0xf0, 0), 0xf0, None)?;
-    Ok(LightingResult {
+    Ok(SyncResult {
         applied: true,
         readback_verified: false,
         message: "键盘已应答灯效设置并校验数据；尚未验证设备读回".into(),
@@ -197,13 +183,26 @@ mod tests {
     #[test]
     fn menu_modes_match_original_driver_and_never_write_keymap_or_macros() {
         let modes = [
-            ("off", 0x00), ("static", 0x01), ("single_on", 0x02),
-            ("single_off", 0x03), ("stars", 0x04), ("snowfall", 0x05),
-            ("blossoms", 0x06), ("breathing", 0x07), ("spectrum", 0x08),
-            ("fountain", 0x09), ("rainbow_lines", 0x0A), ("wave", 0x0B),
-            ("winding", 0x0C), ("trigger", 0x0D), ("double_effect", 0x0E),
-            ("ripple", 0x0F), ("flowing", 0x10), ("mountains", 0x11),
-            ("drizzle", 0x12), ("shuttle", 0x13),
+            ("off", 0x00),
+            ("static", 0x01),
+            ("single_on", 0x02),
+            ("single_off", 0x03),
+            ("stars", 0x04),
+            ("snowfall", 0x05),
+            ("blossoms", 0x06),
+            ("breathing", 0x07),
+            ("spectrum", 0x08),
+            ("fountain", 0x09),
+            ("rainbow_lines", 0x0A),
+            ("wave", 0x0B),
+            ("winding", 0x0C),
+            ("trigger", 0x0D),
+            ("double_effect", 0x0E),
+            ("ripple", 0x0F),
+            ("flowing", 0x10),
+            ("mountains", 0x11),
+            ("drizzle", 0x12),
+            ("shuttle", 0x13),
         ];
         for (name, code) in modes {
             let mut req = request();
@@ -211,18 +210,42 @@ mod tests {
             if name == "rainbow_lines" {
                 req.direction = 2;
             }
-            let mut transport = Mock { sent: vec![], bad_checksum: false };
-            run(&mut transport, &req, Instant::now() + Duration::from_secs(4)).unwrap();
+            let mut transport = Mock {
+                sent: vec![],
+                bad_checksum: false,
+            };
+            run(
+                &mut transport,
+                &req,
+                Instant::now() + Duration::from_secs(4),
+            )
+            .unwrap();
             assert_eq!(transport.sent.len(), 5, "mode {name}");
             assert_eq!(transport.sent[2][1], code, "mode {name}");
-            assert_eq!(transport.sent.iter().enumerate().filter(|(i, _)| *i != 2)
-                .map(|(_, p)| p[2]).collect::<Vec<_>>(), [0x18, 0x13, 0x02, 0xF0]);
+            assert_eq!(
+                transport
+                    .sent
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| *i != 2)
+                    .map(|(_, p)| p[2])
+                    .collect::<Vec<_>>(),
+                [0x18, 0x13, 0x02, 0xF0]
+            );
         }
         for name in ["unknown", "custom", "0x07", "", "lighting", "breathing "] {
             let mut req = request();
             req.mode = name.into();
-            let mut transport = Mock { sent: vec![], bad_checksum: false };
-            assert!(run(&mut transport, &req, Instant::now() + Duration::from_secs(4)).is_err());
+            let mut transport = Mock {
+                sent: vec![],
+                bad_checksum: false,
+            };
+            assert!(run(
+                &mut transport,
+                &req,
+                Instant::now() + Duration::from_secs(4)
+            )
+            .is_err());
             assert!(transport.sent.is_empty(), "invalid mode {name:?} sent data");
         }
     }
@@ -241,11 +264,22 @@ mod tests {
     fn breathing_mode_uses_original_driver_mode_and_unknown_modes_are_rejected() {
         let mut req = request();
         req.mode = "breathing".into();
-        let mut transport = Mock { sent: vec![], bad_checksum: false };
-        run(&mut transport, &req, Instant::now() + Duration::from_secs(4)).unwrap();
+        let mut transport = Mock {
+            sent: vec![],
+            bad_checksum: false,
+        };
+        run(
+            &mut transport,
+            &req,
+            Instant::now() + Duration::from_secs(4),
+        )
+        .unwrap();
         assert_eq!(transport.sent[2][1], 0x07);
         req.mode = "unknown".into();
-        let mut invalid = Mock { sent: vec![], bad_checksum: false };
+        let mut invalid = Mock {
+            sent: vec![],
+            bad_checksum: false,
+        };
         assert!(run(&mut invalid, &req, Instant::now() + Duration::from_secs(4)).is_err());
         assert!(invalid.sent.is_empty());
     }
@@ -287,10 +321,20 @@ mod tests {
                 let mut req = request();
                 req.mode = mode.into();
                 req.direction = direction;
-                let mut transport = Mock { sent: vec![], bad_checksum: false };
-                let result = run(&mut transport, &req, Instant::now() + Duration::from_secs(4));
+                let mut transport = Mock {
+                    sent: vec![],
+                    bad_checksum: false,
+                };
+                let result = run(
+                    &mut transport,
+                    &req,
+                    Instant::now() + Duration::from_secs(4),
+                );
                 if valid.contains(&direction) {
-                    assert!(result.is_ok(), "mode {mode}, direction {direction}: {result:?}");
+                    assert!(
+                        result.is_ok(),
+                        "mode {mode}, direction {direction}: {result:?}"
+                    );
                     assert_eq!(transport.sent[2][12], direction);
                 } else {
                     assert!(result.is_err(), "mode {mode}, direction {direction}");
@@ -304,7 +348,10 @@ mod tests {
         for (speed, expected) in [(0, 1), (5, 6), (10, 11), (15, 16)] {
             let mut req = request();
             req.speed = speed;
-            let mut m = Mock { sent: vec![], bad_checksum: false };
+            let mut m = Mock {
+                sent: vec![],
+                bad_checksum: false,
+            };
             run(&mut m, &req, Instant::now() + Duration::from_secs(4)).unwrap();
             assert_eq!(m.sent[2][11], expected);
         }

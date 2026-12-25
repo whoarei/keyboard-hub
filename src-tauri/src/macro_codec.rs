@@ -216,18 +216,34 @@ mod tests {
         // transaction only; this test does not open a device or prove playback.
         let observed = include_bytes!("../../evidence/macro_first_save_20261030.bin");
         let events = encode_events(&[
-            MacroEvent::Key { usage: 0x04, pressed: true },
-            MacroEvent::Key { usage: 0x04, pressed: false },
-            MacroEvent::Key { usage: 0xe1, pressed: true },
-            MacroEvent::Key { usage: 0xe1, pressed: false },
-        ]).unwrap();
+            MacroEvent::Key {
+                usage: 0x04,
+                pressed: true,
+            },
+            MacroEvent::Key {
+                usage: 0x04,
+                pressed: false,
+            },
+            MacroEvent::Key {
+                usage: 0xe1,
+                pressed: true,
+            },
+            MacroEvent::Key {
+                usage: 0xe1,
+                pressed: false,
+            },
+        ])
+        .unwrap();
         let frames = crate::protocol::macro_frames(&[events]).unwrap();
         assert_eq!(frames[1].report[9], 8);
-        let encoded: Vec<u8> = frames[2..10].iter()
+        let encoded: Vec<u8> = frames[2..10]
+            .iter()
             .flat_map(|frame| frame.report[1..].iter().copied())
             .collect();
         assert_eq!(encoded.as_slice(), observed);
-        let checksum = encoded.iter().fold(0u16, |sum, byte| sum.wrapping_add(*byte as u16));
+        let checksum = encoded
+            .iter()
+            .fold(0u16, |sum, byte| sum.wrapping_add(*byte as u16));
         // Observed 04 02 reply contained bytes 2F 06 (little-endian 0x062f).
         assert_eq!(checksum, 0x062f);
     }
@@ -258,21 +274,39 @@ mod tests {
         use crate::protocol::{keymap_frames, macro_frames, Layer};
 
         let macro_a = encode_events(&[
-            MacroEvent::Key { usage: 4, pressed: true },
-            MacroEvent::Key { usage: 4, pressed: false },
-        ]).unwrap();
+            MacroEvent::Key {
+                usage: 4,
+                pressed: true,
+            },
+            MacroEvent::Key {
+                usage: 4,
+                pressed: false,
+            },
+        ])
+        .unwrap();
         let macro_b = encode_events(&[
-            MacroEvent::Key { usage: 5, pressed: true },
-            MacroEvent::Key { usage: 5, pressed: false },
-        ]).unwrap();
+            MacroEvent::Key {
+                usage: 5,
+                pressed: true,
+            },
+            MacroEvent::Key {
+                usage: 5,
+                pressed: false,
+            },
+        ])
+        .unwrap();
         // Slot 1 is an existing empty macro object (not a null pointer). Its
         // presence must not shift the second binding from directory slot 2.
         let frames = macro_frames(&[macro_a, vec![], macro_b]).unwrap();
         let directory = &frames[2].report[1..13];
-        assert_eq!(directory, &[0x90, 0x01, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xa4, 0x01, 0, 0]);
+        assert_eq!(
+            directory,
+            &[0x90, 0x01, 0, 0, 0xff, 0xff, 0xff, 0xff, 0xa4, 0x01, 0, 0]
+        );
         let first_binding = encode_fresh_macro_binding(0, FreshMacroPlayback::Once).unwrap();
         let second_binding = encode_fresh_macro_binding(2, FreshMacroPlayback::Repeat(3)).unwrap();
-        let mapping = keymap_frames(Layer::Zero, &[(13, first_binding), (32, second_binding)]).unwrap();
+        let mapping =
+            keymap_frames(Layer::Zero, &[(13, first_binding), (32, second_binding)]).unwrap();
         assert_eq!(&mapping[2].report[53..57], &[6, 0, 0, 0]);
         assert_eq!(&mapping[4].report[1..5], &[6, 2, 1, 3]);
         // The slot 2 directory entry points at its own record header, whose

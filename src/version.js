@@ -8,7 +8,8 @@ function renderVersion() {
   if (titleVersion.textContent !== versionText) titleVersion.textContent = versionText;
   titleVersion.setAttribute('aria-label', `应用版本：${versionText}`);
   const settingsVersion = document.querySelector('#app-version');
-  if (settingsVersion && settingsVersion.textContent !== versionText) settingsVersion.textContent = versionText;
+  if (settingsVersion && settingsVersion.textContent !== versionText)
+    settingsVersion.textContent = versionText;
 }
 
 // The app redraws its content when switching sections or refreshing device
@@ -16,16 +17,23 @@ function renderVersion() {
 if (content) new MutationObserver(renderVersion).observe(content, { childList: true, subtree: true });
 renderVersion();
 if (window.__TAURI__) {
-  Promise.resolve().then(() => {
-    const getVersion = window.__TAURI__?.app?.getVersion;
-    if (typeof getVersion !== 'function') throw new Error('app.getVersion unavailable');
-    return getVersion();
-  }).then(version => {
-    if (typeof version !== 'string' || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) throw new Error('invalid version');
-    versionText = `v${version}`;
-    renderVersion();
-  }).catch(() => {
-    versionText = '版本未知';
-    renderVersion();
-  });
+  Promise.resolve()
+    .then(() => {
+      const getVersion = window.__TAURI__?.app?.getVersion;
+      if (typeof getVersion !== 'function') throw new Error('app.getVersion unavailable');
+      return getVersion();
+    })
+    .then((version) => {
+      if (
+        typeof version !== 'string' ||
+        !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)
+      )
+        throw new Error('invalid version');
+      versionText = `v${version}`;
+      renderVersion();
+    })
+    .catch(() => {
+      versionText = '版本未知';
+      renderVersion();
+    });
 }

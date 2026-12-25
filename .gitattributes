@@ -1,0 +1,7 @@
+# Keep npm format:check stable in Windows checkouts.
+src/**/*.js text eol=lf
+src/**/*.css text eol=lf
+src/index.html text eol=lf
+tools/ui-*.cjs text eol=lf
+tools/run-ui-tests.cjs text eol=lf
+src-tauri/src/**/*.rs text eol=lf

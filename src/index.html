@@ -1,46 +1,115 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#10131b" />
-  <title>Keyboard Hub · GK600FS</title>
-  <link rel="stylesheet" href="./styles.css" />
-</head>
-<body>
-  <header class="window-titlebar" aria-label="窗口标题栏">
-    <div class="window-drag" data-tauri-drag-region="deep">
-      <span class="window-title-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <span class="window-title">KEYBOARD HUB</span>
-      <span class="window-title-divider" aria-hidden="true"></span>
-      <span class="window-subtitle">GK600FS</span>
-      <span id="window-version" class="window-version" aria-label="应用版本">版本未知</span>
-    </div>
-    <div class="window-controls" aria-label="窗口控制">
-      <button class="window-control" id="window-minimize" type="button" aria-label="最小化" title="最小化"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5h9"/></svg></button>
-      <button class="window-control" id="window-maximize" type="button" aria-label="最大化" title="最大化"><svg class="icon-maximize" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9"/></svg><svg class="icon-restore" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5h7v7M3.5 5.5h7v7h-7z"/></svg></button>
-      <button class="window-control window-close" id="window-close" type="button" aria-label="关闭" title="关闭"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7l-7 7"/></svg></button>
-    </div>
-  </header>
-  <div id="app">
-    <aside class="sidebar">
-      <div class="brand"><div class="brand-mark"><span></span><span></span><span></span><span></span></div><div><strong>KEYBOARD HUB</strong><small>CONTROL YOUR SPACE</small></div></div>
-      <div class="sidebar-label">工作空间 <span>WORKSPACE</span></div>
-      <nav id="nav" aria-label="主导航"></nav>
-      <div class="sidebar-bottom">
-        <div class="sidebar-device"><div class="device-thumb"><span>⌨</span></div><div><strong>GK600FS</strong><small id="side-status">正在检测设备</small></div><i id="side-dot" class="status-dot"></i></div>
-        <div class="sidebar-foot"><span>DESIGNED FOR YOUR SETUP</span><span>01 / 01</span></div>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#10131b" />
+    <title>Keyboard Hub · GK600FS</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="window-titlebar" aria-label="窗口标题栏">
+      <div class="window-drag" data-tauri-drag-region="deep">
+        <span class="window-title-mark" aria-hidden="true">
+          <i></i>
+          <i></i>
+          <i></i>
+          <i></i>
+        </span>
+        <span class="window-title">KEYBOARD HUB</span>
+        <span class="window-title-divider" aria-hidden="true"></span>
+        <span class="window-subtitle">GK600FS</span>
+        <span id="window-version" class="window-version" aria-label="应用版本">版本未知</span>
       </div>
-    </aside>
-    <main class="main">
-      <header class="topbar"><div class="crumb"><span>工作空间</span><span class="crumb-sep">/</span><strong id="crumb-title">灯光工坊</strong></div><div class="top-actions"><button id="refresh" class="icon-button" title="重新检测设备" aria-label="重新检测设备"></button><div class="top-device"><span id="top-dot" class="status-dot"></span><span id="top-status">正在检测设备</span></div><button id="sync" class="sync-button" title="请等待设备检测" disabled><span id="sync-icon"></span>同步灯效</button></div></header>
-      <div class="content" id="content"></div>
-    </main>
-  </div>
-  <div id="toast" role="status" aria-live="polite"></div>
-  <input type="file" id="import-file" accept="application/json,.json" hidden />
-  <script type="module" src="./window-chrome.js"></script>
-  <script type="module" src="./version.js"></script>
-  <script type="module" src="./app.js"></script>
-</body>
+      <div class="window-controls" aria-label="窗口控制">
+        <button class="window-control" id="window-minimize" type="button" aria-label="最小化" title="最小化">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5h9" /></svg>
+        </button>
+        <button class="window-control" id="window-maximize" type="button" aria-label="最大化" title="最大化">
+          <svg class="icon-maximize" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="9" height="9" /></svg
+          ><svg class="icon-restore" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M5.5 3.5h7v7M3.5 5.5h7v7h-7z" />
+          </svg>
+        </button>
+        <button
+          class="window-control window-close"
+          id="window-close"
+          type="button"
+          aria-label="关闭"
+          title="关闭"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7l-7 7" /></svg>
+        </button>
+      </div>
+    </header>
+    <div id="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">
+            <span></span>
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <div>
+            <strong>KEYBOARD HUB</strong>
+            <small>CONTROL YOUR SPACE</small>
+          </div>
+        </div>
+        <div class="sidebar-label">
+          工作空间
+          <span>WORKSPACE</span>
+        </div>
+        <nav id="nav" aria-label="主导航"></nav>
+        <div class="sidebar-bottom">
+          <div class="sidebar-device">
+            <div class="device-thumb"><span>⌨</span></div>
+            <div>
+              <strong>GK600FS</strong>
+              <small id="side-status">正在检测设备</small>
+            </div>
+            <i id="side-dot" class="status-dot"></i>
+          </div>
+          <div class="sidebar-foot">
+            <span>DESIGNED FOR YOUR SETUP</span>
+            <span>01 / 01</span>
+          </div>
+        </div>
+      </aside>
+      <main class="main">
+        <header class="topbar">
+          <div class="crumb">
+            <span>工作空间</span>
+            <span class="crumb-sep">/</span>
+            <strong id="crumb-title">灯光工坊</strong>
+          </div>
+          <div class="top-actions">
+            <button id="refresh" class="icon-button" title="重新检测设备" aria-label="重新检测设备"></button>
+            <div class="top-device">
+              <span id="top-dot" class="status-dot"></span>
+              <span id="top-status">正在检测设备</span>
+            </div>
+            <button id="sync" class="sync-button" title="请等待设备检测" disabled>
+              <span id="sync-icon"></span>
+              同步灯效
+            </button>
+          </div>
+        </header>
+        <div id="pending-write" class="draft-notice" role="alert" hidden>
+          正在等待键盘响应。写入尚未结束，请勿重复发送或拔出键盘。
+        </div>
+        <div id="draft-notice" class="draft-notice" role="alert" hidden>
+          <span id="draft-message"></span>
+          <button type="button" id="retry-save" class="small-button">重试保存</button>
+        </div>
+        <div class="content" id="content"></div>
+      </main>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <input type="file" id="import-file" accept="application/json,.json" hidden />
+    <script type="module" src="./window-chrome.js"></script>
+    <script type="module" src="./version.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>

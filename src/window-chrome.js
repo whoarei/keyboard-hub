@@ -1,3 +1,4 @@
+import { isWriting } from './services/device.js';
 const minimize = document.querySelector('#window-minimize');
 const maximize = document.querySelector('#window-maximize');
 const close = document.querySelector('#window-close');
@@ -26,17 +27,27 @@ if (desktop && typeof desktop.getCurrentWindow === 'function') {
       const label = isMaximized ? '还原' : '最大化';
       maximize.setAttribute('aria-label', label);
       maximize.setAttribute('title', label);
-    } catch (error) { reportError('读取窗口状态', error); }
+    } catch (error) {
+      reportError('读取窗口状态', error);
+    }
   }
   minimize.addEventListener('click', async () => {
-    try { await appWindow.minimize(); } catch (error) { reportError('最小化', error); }
+    try {
+      await appWindow.minimize();
+    } catch (error) {
+      reportError('最小化', error);
+    }
   });
   maximize.addEventListener('click', async () => {
-    try { await appWindow.toggleMaximize(); await updateMaximizeState(); }
-    catch (error) { reportError('切换窗口大小', error); }
+    try {
+      await appWindow.toggleMaximize();
+      await updateMaximizeState();
+    } catch (error) {
+      reportError('切换窗口大小', error);
+    }
   });
   close.addEventListener('click', async () => {
-    if (window.__KEYSTUDIO_MACRO_BUSY__) {
+    if (isWriting()) {
       const toast = document.querySelector('#toast');
       if (toast) {
         toast.textContent = '正在同步，请稍候';
@@ -46,7 +57,11 @@ if (desktop && typeof desktop.getCurrentWindow === 'function') {
       }
       return;
     }
-    try { await appWindow.close(); } catch (error) { reportError('关闭窗口', error); }
+    try {
+      await appWindow.close();
+    } catch (error) {
+      reportError('关闭窗口', error);
+    }
   });
   // Native resize (including snapping and double-clicking the drag region) is
   // reflected through a fresh window state query rather than assumed state.

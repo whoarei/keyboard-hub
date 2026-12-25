@@ -1,0 +1,145 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 275px;
+  gap: 17px;
+}
+.panel {
+  background: #1a1f28;
+  border: 1px solid #303741;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.preview-panel {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 68%, #33403c 0%, #232b30 34%, #1c232a 68%);
+  min-height: 367px;
+}
+.panel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 22px 0;
+  position: relative;
+  z-index: 1;
+}
+.panel-kicker {
+  font-size: 9px;
+  color: #8a9b9c;
+  letter-spacing: 0.15em;
+  font-weight: 700;
+}
+.panel-title {
+  font-size: 14px;
+  font-weight: 650;
+  margin-top: 5px;
+}
+.panel-tag {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: #b7c8c4;
+  border: 1px solid #53635b;
+  padding: 5px 8px;
+  border-radius: 4px;
+}
+.keyboard-wrap {
+  padding: 20px 4.5% 3px;
+  position: relative;
+}
+.keyboard-shell {
+  container-type: inline-size;
+  aspect-ratio: 800/300;
+  max-width: 900px;
+  width: 100%;
+  margin: auto;
+  position: relative;
+  background: linear-gradient(145deg, #46504e, #272f32 60%, #20272b);
+  border: 1px solid #71827a;
+  border-bottom: 5px solid #181f22;
+  border-radius: 17px;
+  box-shadow:
+    0 28px 28px #0008,
+    0 0 50px #91eaa61a,
+    inset 0 1px 1px #ffffff40;
+  transform: perspective(1200px) rotateX(5deg);
+}
+.keyboard-shell:before {
+  content: '';
+  position: absolute;
+  inset: 3%;
+  border-radius: 10px;
+  border: 1px solid #ffffff0d;
+}
+.key {
+  position: absolute;
+  border: 1px solid #65706e;
+  background: linear-gradient(145deg, #59625e, #353e3d);
+  border-radius: 4px;
+  color: #f3f6eb;
+  font-size: clamp(6px, 1.28cqw, 10px);
+  font-weight: 650;
+  padding: 0;
+  line-height: 1;
+  box-shadow:
+    0 3px 1px #151c1b,
+    inset 0 1px 1px #ffffff26;
+  transition:
+    transform 0.12s,
+    filter 0.12s,
+    border-color 0.12s;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.key.compact-label {
+  font-family: 'Arial Narrow', Arial, sans-serif;
+  font-size: clamp(5.5px, 1cqw, 9px);
+  letter-spacing: -0.3px;
+}
+.key:hover {
+  filter: brightness(1.22);
+  transform: translateY(-2px);
+  z-index: 2;
+}
+.key.selected {
+  border-color: #e9ffb7;
+  box-shadow:
+    0 0 0 2px #c4f771a6,
+    0 0 17px #c4f77183;
+  z-index: 3;
+}
+.key.mapped:after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #c4f771;
+}
+.key.fn-disabled {
+  opacity: 0.48;
+}
+.keyboard-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px 18px;
+  color: #82928f;
+  font-size: 10px;
+}
+.keyboard-caption strong {
+  color: #c7d5d0;
+  font-weight: 600;
+}
+.caption-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.caption-hint:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--lime);
+  border-radius: 50%;
+}

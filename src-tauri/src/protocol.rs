@@ -61,13 +61,11 @@ impl fmt::Display for EncodeError {
 impl std::error::Error for EncodeError {}
 
 fn command(code: u8, count: Option<u8>, checked: bool, delay: u32) -> Frame {
-    let mut payload = [0; PAYLOAD_SIZE];
-    payload[0] = 0x04;
-    payload[1] = code;
-    if let Some(count) = count {
-        payload[8] = count;
+    Frame {
+        report: crate::transport::command(code, count.unwrap_or(0)),
+        check_status: checked,
+        delay_before_ms: delay,
     }
-    Frame::new(&payload, checked, delay)
 }
 fn data_frames(data: &[u8]) -> Vec<Frame> {
     debug_assert_eq!(data.len() % PAYLOAD_SIZE, 0);
@@ -100,6 +98,7 @@ fn verify_indices<T>(values: &[(u8, T)]) -> Result<(), EncodeError> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layer {
     Zero,
+    #[cfg(test)] // No live Fn-layer writes.
     One,
 }
 pub fn keymap_frames(layer: Layer, records: &[(u8, [u8; 4])]) -> Result<Vec<Frame>, EncodeError> {
@@ -122,6 +121,7 @@ pub fn keymap_frames(layer: Layer, records: &[(u8, [u8; 4])]) -> Result<Vec<Fram
 
 /// Raw three-byte color values as stored in the analyzed database, low byte
 /// first. Their physical RGB channel order has not been verified.
+#[cfg(test)]
 pub fn color_frames(values: &[(u8, [u8; 3])]) -> Result<Vec<Frame>, EncodeError> {
     verify_indices(values)?;
     let mut data = [0; KEY_BLOCKS * PAYLOAD_SIZE];
@@ -144,6 +144,7 @@ pub fn color_frames(values: &[(u8, [u8; 3])]) -> Result<Vec<Frame>, EncodeError>
 
 /// Monochrome branch with XML-index mapping. The original writes FD for an
 /// enabled LED through this branch (FF through a different fallback branch).
+#[cfg(test)]
 pub fn mono_frames(values: &[(u8, bool)]) -> Result<Vec<Frame>, EncodeError> {
     verify_indices(values)?;
     let mut data = [0; 3 * PAYLOAD_SIZE];
@@ -195,7 +196,12 @@ pub fn macro_frames(slots: &[Vec<RawMacroEvent>]) -> Result<Vec<Frame>, EncodeEr
             return Err(EncodeError::MacroBufferOverflow);
         }
     }
-    let n = data.len() / PAYLOAD_SIZE + if data.len() % PAYLOAD_SIZE == 0 { 1 } else { 2 };
+    let n = data.len() / PAYLOAD_SIZE
+        + if data.len().is_multiple_of(PAYLOAD_SIZE) {
+            1
+        } else {
+            2
+        };
     let padded_len = n * PAYLOAD_SIZE;
     if padded_len > MACRO_BUFFER_BYTES {
         return Err(EncodeError::MacroBufferOverflow);
@@ -299,8 +305,14 @@ mod tests {
 
         let event = [0, 0, 4, 0xb0];
         let sparse = macro_frames(&[vec![], vec![event]]).unwrap();
-        assert_eq!(&sparse[2].report[1..9], &[0xff, 0xff, 0xff, 0xff, 0x90, 1, 0, 0]);
-        assert_eq!(&sparse[8].report[17..29], &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0xb0]);
+        assert_eq!(
+            &sparse[2].report[1..9],
+            &[0xff, 0xff, 0xff, 0xff, 0x90, 1, 0, 0]
+        );
+        assert_eq!(
+            &sparse[8].report[17..29],
+            &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0xb0]
+        );
 
         // 400-byte directory + 8-byte header + 10 events = 448 bytes.
         let aligned = macro_frames(&[vec![event; 10]]).unwrap();
@@ -315,6 +327,9 @@ mod tests {
         // including the extra block and marker.
         let largest = macro_frames(&[vec![event; 778]]).unwrap();
         assert_eq!(largest[1].report[9], 56);
-        assert_eq!(macro_frames(&[vec![event; 779]]), Err(EncodeError::MacroBufferOverflow));
+        assert_eq!(
+            macro_frames(&[vec![event; 779]]),
+            Err(EncodeError::MacroBufferOverflow)
+        );
     }
 }

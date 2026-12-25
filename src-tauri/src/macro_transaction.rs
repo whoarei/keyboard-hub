@@ -5,8 +5,8 @@
 //! The model stops on failure rather than copying the original caller's
 //! unchecked return values. It does not assert that a macro was applied.
 
-use crate::lighting::Transport;
 use crate::protocol::{macro_frames, RawMacroEvent, REPORT_SIZE};
+use crate::transport::Transport;
 
 /// Time and sleeping are injected, so tests never sleep or access hardware.
 trait Clock {
@@ -50,32 +50,52 @@ fn simulate<T: Transport, C: Clock>(
         check_deadline(clock, deadline_ms)?;
         let original = frame.report;
         let mut request = original;
-        transport.set(&mut request).map_err(|e| format!("macro SetFeature failed: {e}; device state unknown"))?;
+        transport
+            .set(&mut request)
+            .map_err(|e| format!("macro SetFeature failed: {e}; device state unknown"))?;
         clock.sleep_ms(command_delay_ms);
         if frame.check_status {
             check_deadline(clock, deadline_ms)?;
             let mut reply = original;
-            transport.get(&mut reply).map_err(|e| format!("macro GetFeature failed: {e}; device state unknown"))?;
+            transport
+                .get(&mut reply)
+                .map_err(|e| format!("macro GetFeature failed: {e}; device state unknown"))?;
             check_deadline(clock, deadline_ms)?;
             if reply[0] != 0 || reply[1] != 4 || reply[2] != original[2] || reply[4] != 1 {
-                return Err(format!("unexpected macro reply for {:02X}; device state unknown", original[2]));
+                return Err(format!(
+                    "unexpected macro reply for {:02X}; device state unknown",
+                    original[2]
+                ));
             }
             replies.push(reply);
         }
     }
-    let [start, selector, end]: [[u8; REPORT_SIZE]; 3] = replies.try_into()
+    let [start, selector, end]: [[u8; REPORT_SIZE]; 3] = replies
+        .try_into()
         .map_err(|_| "unexpected macro command sequence".to_string())?;
-    Ok(ObservedReplies { start, selector, end })
+    Ok(ObservedReplies {
+        start,
+        selector,
+        end,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[derive(Default)]
-    struct FakeClock { now: u64, sleeps: Vec<u32> }
+    struct FakeClock {
+        now: u64,
+        sleeps: Vec<u32>,
+    }
     impl Clock for FakeClock {
-        fn now_ms(&self) -> u64 { self.now }
-        fn sleep_ms(&mut self, ms: u32) { self.sleeps.push(ms); self.now += u64::from(ms); }
+        fn now_ms(&self) -> u64 {
+            self.now
+        }
+        fn sleep_ms(&mut self, ms: u32) {
+            self.sleeps.push(ms);
+            self.now += u64::from(ms);
+        }
     }
     #[derive(Default)]
     struct Mock {
@@ -89,12 +109,18 @@ mod tests {
         fn set(&mut self, data: &mut [u8; REPORT_SIZE]) -> Result<(), String> {
             let index = self.sent.len();
             self.sent.push(*data);
-            if self.fail_at_set == Some(index) { Err("injected failure".into()) } else { Ok(()) }
+            if self.fail_at_set == Some(index) {
+                Err("injected failure".into())
+            } else {
+                Ok(())
+            }
         }
         fn get(&mut self, data: &mut [u8; REPORT_SIZE]) -> Result<(), String> {
             let code = data[2];
             self.received.push(code);
-            if self.fail_ack == Some(code) { return Err("injected failure".into()); }
+            if self.fail_ack == Some(code) {
+                return Err("injected failure".into());
+            }
             data[4] = if self.bad_ack == Some(code) { 0 } else { 1 };
             // Deliberately arbitrary: status success is not a verified checksum.
             data[5] = 0x12;
@@ -102,7 +128,9 @@ mod tests {
             Ok(())
         }
     }
-    fn event() -> RawMacroEvent { [0, 0, 4, 0xb0] }
+    fn event() -> RawMacroEvent {
+        [0, 0, 4, 0xb0]
+    }
     #[test]
     fn models_sequence_data_and_raw_replies_without_extra_finalize() {
         let mut t = Mock::default();
@@ -121,7 +149,14 @@ mod tests {
     #[test]
     fn invalid_input_and_expired_deadline_never_send() {
         let mut t = Mock::default();
-        assert!(simulate(&mut t, &mut FakeClock::default(), &vec![vec![]; 101], 5000, 0).is_err());
+        assert!(simulate(
+            &mut t,
+            &mut FakeClock::default(),
+            &vec![vec![]; 101],
+            5000,
+            0
+        )
+        .is_err());
         assert!(t.sent.is_empty());
         assert!(simulate(&mut t, &mut FakeClock::default(), &[], 0, 0).is_err());
         assert!(t.sent.is_empty());
@@ -131,7 +166,11 @@ mod tests {
         for code in [0x19, 0x15] {
             for get_error in [false, true] {
                 let mut t = Mock::default();
-                if get_error { t.fail_ack = Some(code); } else { t.bad_ack = Some(code); }
+                if get_error {
+                    t.fail_ack = Some(code);
+                } else {
+                    t.bad_ack = Some(code);
+                }
                 assert!(simulate(&mut t, &mut FakeClock::default(), &[], 5000, 0).is_err());
                 assert_eq!(t.sent.len(), if code == 0x19 { 1 } else { 2 });
                 assert!(t.sent.iter().all(|p| p[2] != 0x02));
@@ -140,8 +179,18 @@ mod tests {
     }
     #[test]
     fn data_failure_or_deadline_stops_without_sending_end() {
-        let mut t = Mock { fail_at_set: Some(4), ..Mock::default() };
-        assert!(simulate(&mut t, &mut FakeClock::default(), &[vec![event()]], 5000, 15).is_err());
+        let mut t = Mock {
+            fail_at_set: Some(4),
+            ..Mock::default()
+        };
+        assert!(simulate(
+            &mut t,
+            &mut FakeClock::default(),
+            &[vec![event()]],
+            5000,
+            15
+        )
+        .is_err());
         assert_eq!(t.sent.len(), 5);
         assert_eq!(t.received, [0x19, 0x15]);
         let mut t = Mock::default();
@@ -152,7 +201,10 @@ mod tests {
     }
     #[test]
     fn bad_end_ack_is_an_error_not_confirmation() {
-        let mut t = Mock { bad_ack: Some(0x02), ..Mock::default() };
+        let mut t = Mock {
+            bad_ack: Some(0x02),
+            ..Mock::default()
+        };
         assert!(simulate(&mut t, &mut FakeClock::default(), &[vec![event()]], 5000, 0).is_err());
         assert_eq!(t.received, [0x19, 0x15, 0x02]);
         assert_eq!(t.sent.len(), 11);

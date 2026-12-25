@@ -1,17 +1,10 @@
 //! Full Top-layer replacement, based on the original driver. No Fn or macro writes.
-use crate::lighting::Transport;
+use crate::transport::{checksum, command, Transport};
 use crate::TopMapping;
 use std::time::{Duration, Instant};
 const REPORT: usize = 65;
 const DELAY: Duration = Duration::from_millis(15);
 
-fn command(code: u8, count: u8) -> [u8; REPORT] {
-    let mut packet = [0; REPORT];
-    packet[1] = 4;
-    packet[2] = code;
-    packet[9] = count;
-    packet
-}
 fn checked<T: Transport>(
     t: &mut T,
     code: u8,
@@ -108,7 +101,9 @@ pub(crate) fn validate_prepared_top(data: &[u8; 576]) -> Result<(), String> {
         return Err("基础层结束标记或保留字段无效".into());
     }
     for (index, entry) in data[..572].chunks_exact(4).enumerate() {
-        if entry == [0, 0, 0, 0] { continue; }
+        if entry == [0, 0, 0, 0] {
+            continue;
+        }
         if index > u8::MAX as usize || !VALID_INDICES.contains(&(index as u8)) {
             return Err(format!("不可编辑的基础层按键索引: {index}"));
         }
@@ -118,7 +113,9 @@ pub(crate) fn validate_prepared_top(data: &[u8; 576]) -> Result<(), String> {
             [6, slot, 1, count] => *slot < 100 && *count != 0,
             _ => false,
         };
-        if !valid { return Err(format!("基础层按键 {index} 的映射记录无效")); }
+        if !valid {
+            return Err(format!("基础层按键 {index} 的映射记录无效"));
+        }
     }
     Ok(())
 }
@@ -132,7 +129,7 @@ pub(crate) fn write_prepared_top<T: Transport>(
     deadline: Instant,
 ) -> Result<(), String> {
     validate_prepared_top(data)?;
-    let checksum = data.iter().fold(0u16, |sum, n| sum.wrapping_add(u16::from(*n)));
+    let checksum = checksum(data);
     checked(t, 0x18, 0, None, deadline)?;
     checked(t, 0x11, 9, None, deadline)?;
     for i in 0..9 {
@@ -265,9 +262,18 @@ mod tests {
         // Indices 31 and 32 lie on opposite sides of a 64-byte block
         // boundary. Index 123 is the highest index in the keyboard layout.
         let mappings = [
-            TopMapping { key_index: 31, usage: 0x04 },
-            TopMapping { key_index: 32, usage: 0x05 },
-            TopMapping { key_index: 123, usage: 0x06 },
+            TopMapping {
+                key_index: 31,
+                usage: 0x04,
+            },
+            TopMapping {
+                key_index: 32,
+                usage: 0x05,
+            },
+            TopMapping {
+                key_index: 123,
+                usage: 0x06,
+            },
         ];
         replace_top(&mut m, &mappings, Instant::now() + Duration::from_secs(5)).unwrap();
         assert_eq!(&m.sent[3][61..65], &[2, 0, 0x04, 0]);
@@ -298,14 +304,15 @@ mod tests {
         }
 
         let mut m = FailingBlock { attempts: vec![] };
-        let error = replace_top(&mut m, &[], Instant::now() + Duration::from_secs(5))
-            .unwrap_err();
+        let error = replace_top(&mut m, &[], Instant::now() + Duration::from_secs(5)).unwrap_err();
         assert!(error.contains("data block 3 failed"), "{error}");
         // Two initial commands, three successful data reports and the failed
         // fourth data report. No checksum or finalize report may follow.
         assert_eq!(m.attempts.len(), 6);
         assert_eq!(&m.attempts[0][..3], &[0, 4, 0x18]);
         assert_eq!(&m.attempts[1][..3], &[0, 4, 0x11]);
-        assert!(m.attempts[2..].iter().all(|report| report.iter().all(|byte| *byte == 0)));
+        assert!(m.attempts[2..]
+            .iter()
+            .all(|report| report.iter().all(|byte| *byte == 0)));
     }
 }
